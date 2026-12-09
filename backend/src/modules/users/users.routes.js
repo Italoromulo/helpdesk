@@ -1,0 +1,24 @@
+import { Router } from 'express';
+import { authenticate, requireRole } from '../../middlewares/auth.js';
+import { validate } from '../../middlewares/validate.js';
+import { usersController } from './users.controller.js';
+import {
+  listUsersSchema,
+  getUserByIdSchema,
+  createUserSchema,
+  updateUserSchema,
+  updateUserStatusSchema,
+} from './users.schemas.js';
+
+const router = Router();
+
+router.use(authenticate, requireRole('ADMIN'));
+
+router.get('/', validate(listUsersSchema), usersController.list);
+router.get('/technicians', usersController.listTechnicians);
+router.post('/', validate(createUserSchema), usersController.create);
+router.get('/:id', validate(getUserByIdSchema), usersController.getById);
+router.patch('/:id', validate(updateUserSchema), usersController.update);
+router.patch('/:id/status', validate(updateUserStatusSchema), usersController.setStatus);
+
+export default router;

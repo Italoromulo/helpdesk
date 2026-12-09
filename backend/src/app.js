@@ -5,6 +5,9 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import usersRoutes from './modules/users/users.routes.js';
+import departmentsRoutes from './modules/departments/departments.routes.js';
+import categoriesRoutes from './modules/categories/categories.routes.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -31,6 +34,9 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/users', usersRoutes);
+  app.use('/api/departments', departmentsRoutes);
+  app.use('/api/categories', categoriesRoutes);
 
   app.use(errorHandler);
 
