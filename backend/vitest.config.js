@@ -5,5 +5,6 @@ export default defineConfig({
     environment: 'node',
     fileParallelism: false,
     testTimeout: 15000,
+    setupFiles: ['./tests/setup.js'],
   },
 });
