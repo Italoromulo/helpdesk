@@ -187,12 +187,12 @@ export const notificationsService = {
   },
 
   async notifyAdminsTicketCreated(ticket, actorId) {
-    const admins = await prisma.user.findMany({
-      where: { role: 'ADMIN', active: true },
+    const staff = await prisma.user.findMany({
+      where: { role: { in: ['ADMIN', 'TECHNICIAN'] }, active: true },
       select: { id: true },
     });
     return this.dispatch({
-      recipientIds: admins.map((a) => a.id),
+      recipientIds: staff.map((u) => u.id),
       actorId,
       ticketId: ticket.id,
       type: 'TICKET_CREATED',

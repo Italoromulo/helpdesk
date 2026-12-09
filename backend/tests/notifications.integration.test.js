@@ -104,13 +104,24 @@ describe('Notifications integration tests (/api/notifications)', () => {
     const ticket = createRes.body.ticket;
     createdTicketIds.push(ticket.id);
 
-    // Admin received TICKET_CREATED
-    const adminNotifs = await request(app)
-      .get('/api/notifications?unreadOnly=true')
-      .set('Authorization', `Bearer ${adminToken}`);
+    // Admin and active Technicians received TICKET_CREATED
+    const [adminNotifs, techCreatedNotifs] = await Promise.all([
+      request(app)
+        .get('/api/notifications?unreadOnly=true')
+        .set('Authorization', `Bearer ${adminToken}`),
+      request(app)
+        .get('/api/notifications?unreadOnly=true')
+        .set('Authorization', `Bearer ${techToken}`),
+    ]);
     expect(adminNotifs.status).toBe(200);
     expect(
       adminNotifs.body.data.some((n) => n.ticketId === ticket.id && n.type === 'TICKET_CREATED')
+    ).toBe(true);
+    expect(techCreatedNotifs.status).toBe(200);
+    expect(
+      techCreatedNotifs.body.data.some(
+        (n) => n.ticketId === ticket.id && n.type === 'TICKET_CREATED'
+      )
     ).toBe(true);
 
     // Tech claims ticket -> Employee receives TICKET_CLAIMED
