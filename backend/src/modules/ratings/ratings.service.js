@@ -1,7 +1,7 @@
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../errors/AppError.js';
 import { auditService } from '../../services/audit.service.js';
-import { USER_PUBLIC_SELECT } from '../tickets/ticketStateMachine.js';
+import { USER_PUBLIC_SELECT } from '../tickets/tickets.service.js';
 
 export const ratingsService = {
   /**
