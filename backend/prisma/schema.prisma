@@ -109,7 +109,25 @@ model Category {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  tickets Ticket[]
+  tickets      Ticket[]
+  quickReplies QuickReply[]
+}
+
+model QuickReply {
+  id         String   @id @default(uuid()) @db.Uuid
+  title      String
+  content    String   @db.Text
+  categoryId String?  @db.Uuid
+  isInternal Boolean  @default(false)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([active])
+  @@index([categoryId])
+  @@index([isInternal])
 }
 
 model Ticket {

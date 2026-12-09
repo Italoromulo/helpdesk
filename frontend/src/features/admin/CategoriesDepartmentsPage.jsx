@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, FolderTree, Pencil, Plus, Power } from 'lucide-react';
+import { Building2, FolderTree, Lock, Pencil, Plus, Power, Zap } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button.jsx';
 import { EmptyState } from '../../components/ui/EmptyState.jsx';
 import { Input } from '../../components/ui/Input.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
+import { Select } from '../../components/ui/Select.jsx';
 import { Table } from '../../components/ui/Table.jsx';
 
 const RESOURCE_CONFIG = {
@@ -38,11 +39,29 @@ const RESOURCE_CONFIG = {
     emptyDescription: 'Crie departamentos para organizar os colaboradores da empresa.',
     icon: Building2,
   },
+  quickReplies: {
+    key: 'quickReplies',
+    tabLabel: 'Respostas Rápidas',
+    singular: 'Resposta Rápida',
+    article: 'a',
+    suffix: 'a',
+    createLabel: 'Nova Resposta Rápida',
+    endpoint: '/quick-replies',
+    existsCode: 'QUICK_REPLY_EXISTS',
+    duplicateMessage: 'Já existe uma resposta rápida com este título.',
+    emptyTitle: 'Nenhuma resposta rápida cadastrada',
+    emptyDescription: 'Crie modelos de resposta para agilizar o atendimento dos técnicos.',
+    icon: Zap,
+  },
 };
 
 export default function CategoriesDepartmentsPage() {
   const [activeTab, setActiveTab] = useState('categories');
-  const [itemsByTab, setItemsByTab] = useState({ categories: [], departments: [] });
+  const [itemsByTab, setItemsByTab] = useState({
+    categories: [],
+    departments: [],
+    quickReplies: [],
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -52,6 +71,8 @@ export default function CategoriesDepartmentsPage() {
   const [editingItem, setEditingItem] = useState(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [qrCategoryId, setQrCategoryId] = useState('');
+  const [qrIsInternal, setQrIsInternal] = useState(false);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
@@ -63,16 +84,18 @@ export default function CategoriesDepartmentsPage() {
     setLoading(true);
     setError('');
     try {
-      const [catRes, deptRes] = await Promise.all([
+      const [catRes, deptRes, qrRes] = await Promise.all([
         apiClient.get('/categories?includeInactive=true'),
         apiClient.get('/departments?includeInactive=true'),
+        apiClient.get('/quick-replies?includeInactive=true').catch(() => ({ data: [] })),
       ]);
       setItemsByTab({
         categories: catRes?.data || [],
         departments: deptRes?.data || [],
+        quickReplies: qrRes?.data || [],
       });
     } catch (err) {
-      setError(err?.message || 'Não foi possível carregar categorias e departamentos.');
+      setError(err?.message || 'Não foi possível carregar as configurações.');
     } finally {
       setLoading(false);
     }
@@ -86,14 +109,18 @@ export default function CategoriesDepartmentsPage() {
     setEditingItem(null);
     setName('');
     setDescription('');
+    setQrCategoryId('');
+    setQrIsInternal(false);
     setFormError('');
     setModalOpen(true);
   }
 
   function openEditModal(item) {
     setEditingItem(item);
-    setName(item.name || '');
-    setDescription(item.description || '');
+    setName(activeTab === 'quickReplies' ? item.title || '' : item.name || '');
+    setDescription(activeTab === 'quickReplies' ? item.content || '' : item.description || '');
+    setQrCategoryId(item.categoryId || '');
+    setQrIsInternal(Boolean(item.isInternal));
     setFormError('');
     setModalOpen(true);
   }
@@ -119,10 +146,24 @@ export default function CategoriesDepartmentsPage() {
 
     setSubmitting(true);
     try {
-      const payload = {
-        name: trimmedName,
-        description: trimmedDescription || null,
-      };
+      const payload =
+        activeTab === 'quickReplies'
+          ? {
+              title: trimmedName,
+              content: trimmedDescription,
+              categoryId: qrCategoryId || null,
+              isInternal: qrIsInternal,
+            }
+          : {
+              name: trimmedName,
+              description: trimmedDescription || null,
+            };
+
+      if (activeTab === 'quickReplies' && trimmedDescription.length < 3) {
+        setFormError('O conteúdo do modelo deve ter pelo menos 3 caracteres.');
+        setSubmitting(false);
+        return;
+      }
 
       if (editingItem) {
         await apiClient.patch(`${currentConfig.endpoint}/${editingItem.id}`, payload);
@@ -157,11 +198,16 @@ export default function CategoriesDepartmentsPage() {
       setFeedback('');
       try {
         const nextActive = !item.active;
-        await apiClient.patch(`${currentConfig.endpoint}/${item.id}`, { active: nextActive });
+        const label = activeTab === 'quickReplies' ? item.title : item.name;
+        if (activeTab === 'quickReplies') {
+          await apiClient.patch(`/quick-replies/${item.id}/status`, { active: nextActive });
+        } else {
+          await apiClient.patch(`${currentConfig.endpoint}/${item.id}`, { active: nextActive });
+        }
         setFeedback(
           nextActive
-            ? `${currentConfig.singular} "${item.name}" ativad${currentConfig.suffix} com sucesso.`
-            : `${currentConfig.singular} "${item.name}" desativad${currentConfig.suffix} com sucesso.`
+            ? `${currentConfig.singular} "${label}" ativad${currentConfig.suffix} com sucesso.`
+            : `${currentConfig.singular} "${label}" desativad${currentConfig.suffix} com sucesso.`
         );
         await fetchAll();
       } catch (err) {
@@ -170,11 +216,79 @@ export default function CategoriesDepartmentsPage() {
         setTogglingId(null);
       }
     },
-    [currentConfig, fetchAll]
+    [activeTab, currentConfig, fetchAll]
   );
 
-  const columns = useMemo(
-    () => [
+  const columns = useMemo(() => {
+    if (activeTab === 'quickReplies') {
+      return [
+        {
+          key: 'title',
+          header: 'Modelo',
+          render: (row) => (
+            <div className="max-w-md">
+              <p className="font-medium text-[#14171A]">{row.title}</p>
+              <p className="mt-0.5 line-clamp-1 text-xs text-[#5A626A]">{row.content}</p>
+            </div>
+          ),
+        },
+        {
+          key: 'category',
+          header: 'Categoria',
+          cellClassName: 'whitespace-nowrap text-[#5A626A]',
+          render: (row) => row.category?.name || 'Todas',
+        },
+        {
+          key: 'isInternal',
+          header: 'Visibilidade',
+          cellClassName: 'whitespace-nowrap',
+          render: (row) =>
+            row.isInternal ? (
+              <Badge variant="warning" className="gap-1">
+                <Lock className="h-3 w-3" />
+                Nota Interna
+              </Badge>
+            ) : (
+              <Badge variant="info">Pública</Badge>
+            ),
+        },
+        {
+          key: 'active',
+          header: 'Status',
+          cellClassName: 'whitespace-nowrap',
+          render: (row) => (
+            <Badge dot variant={row.active ? 'success' : 'neutral'}>
+              {row.active ? 'Ativo' : 'Inativo'}
+            </Badge>
+          ),
+        },
+        {
+          key: 'actions',
+          header: 'Ações',
+          headerClassName: 'text-right',
+          cellClassName: 'whitespace-nowrap text-right',
+          render: (row) => (
+            <div className="inline-flex items-center justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => openEditModal(row)}>
+                <Pencil className="h-3.5 w-3.5" />
+                Editar
+              </Button>
+              <Button
+                variant={row.active ? 'secondary' : 'primary'}
+                size="sm"
+                loading={togglingId === row.id}
+                onClick={() => handleToggleActive(row)}
+              >
+                <Power className="h-3.5 w-3.5" />
+                {row.active ? 'Desativar' : 'Ativar'}
+              </Button>
+            </div>
+          ),
+        },
+      ];
+    }
+
+    return [
       {
         key: 'name',
         header: 'Nome',
@@ -220,9 +334,8 @@ export default function CategoriesDepartmentsPage() {
           </div>
         ),
       },
-    ],
-    [handleToggleActive, togglingId]
-  );
+    ];
+  }, [activeTab, handleToggleActive, togglingId]);
 
   const EmptyIcon = currentConfig.icon;
 
@@ -334,27 +447,61 @@ export default function CategoriesDepartmentsPage() {
           {formError && <Alert variant="error">{formError}</Alert>}
 
           <Input
-            label="Nome"
+            label={activeTab === 'quickReplies' ? 'Título' : 'Nome'}
             required
-            placeholder={`Nome d${currentConfig.article} ${currentConfig.singular.toLowerCase()}`}
+            placeholder={
+              activeTab === 'quickReplies'
+                ? 'Ex.: Solicitação de captura de tela'
+                : `Nome d${currentConfig.article} ${currentConfig.singular.toLowerCase()}`
+            }
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
 
+          {activeTab === 'quickReplies' && (
+            <Select
+              label="Categoria (opcional)"
+              placeholder="Todas as categorias"
+              options={(itemsByTab.categories || [])
+                .filter((cat) => cat.active !== false)
+                .map((cat) => ({ value: cat.id, label: cat.name }))}
+              value={qrCategoryId}
+              onChange={(e) => setQrCategoryId(e.target.value)}
+            />
+          )}
+
           <div className="flex flex-col gap-1.5">
             <label htmlFor="entity-description" className="text-[13px] font-medium text-[#14171A]">
-              Descrição
+              {activeTab === 'quickReplies' ? 'Conteúdo do modelo' : 'Descrição'}
             </label>
             <textarea
               id="entity-description"
-              rows={3}
-              maxLength={500}
-              placeholder="Descrição opcional..."
+              rows={activeTab === 'quickReplies' ? 4 : 3}
+              maxLength={activeTab === 'quickReplies' ? 4000 : 500}
+              required={activeTab === 'quickReplies'}
+              placeholder={
+                activeTab === 'quickReplies'
+                  ? 'Texto padrão que será inserido na resposta do técnico...'
+                  : 'Descrição opcional...'
+              }
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full rounded-md border border-[#D5D7D2] bg-white px-3 py-2 text-sm text-[#14171A] placeholder:text-[#7C848D] transition-colors hover:border-[#B8BBB4] focus:border-[#0F5C4D] focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/15"
             />
           </div>
+
+          {activeTab === 'quickReplies' && (
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[#14171A]">
+              <input
+                type="checkbox"
+                checked={qrIsInternal}
+                onChange={(e) => setQrIsInternal(e.target.checked)}
+                className="h-4 w-4 rounded border-[#D5D7D2] text-[#B54708] focus:ring-[#B54708]"
+              />
+              <Lock className="h-3.5 w-3.5 text-[#B54708]" />
+              Modelo de nota interna (visível apenas para equipe de TI)
+            </label>
+          )}
 
           <div className="flex items-center justify-end gap-2 border-t border-[#E4E5E1] pt-4">
             <Button variant="secondary" onClick={closeModal} disabled={submitting}>

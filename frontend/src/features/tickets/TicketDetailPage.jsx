@@ -17,6 +17,7 @@ import {
 } from '../../utils/labels.js';
 import { TicketAttachments } from './components/TicketAttachments.jsx';
 import { TicketTimeline } from './components/TicketTimeline.jsx';
+import { QuickReplyPicker } from './components/QuickReplyPicker.jsx';
 import { formatDateTime, PRIORITY_OPTIONS } from './ticketUtils.js';
 
 function getAllowedStatusTransitions(ticket, user) {
@@ -380,16 +381,29 @@ export default function TicketDetailPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     {isAdmin || ticket?.technicianId === user?.id ? (
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={isInternal}
-                          onChange={(e) => setIsInternal(e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                      <div className="flex flex-wrap items-center gap-3">
+                        <QuickReplyPicker
+                          categoryId={ticket?.categoryId}
+                          onSelect={(template) => {
+                            setCommentContent((prev) =>
+                              prev.trim() ? `${prev.trimEnd()}\n\n${template.content}` : template.content
+                            );
+                            if (template.isInternal) {
+                              setIsInternal(true);
+                            }
+                          }}
                         />
-                        <Lock className="h-3.5 w-3.5 text-amber-600" />
-                        Nota interna (oculta para o solicitante)
-                      </label>
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={isInternal}
+                            onChange={(e) => setIsInternal(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                          />
+                          <Lock className="h-3.5 w-3.5 text-amber-600" />
+                          Nota interna (oculta para o solicitante)
+                        </label>
+                      </div>
                     ) : (
                       <span />
                     )}

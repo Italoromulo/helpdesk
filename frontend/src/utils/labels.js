@@ -72,6 +72,9 @@ export const AUDIT_ACTION_LABELS = {
   DEPARTMENT_UPDATED: 'Departamento atualizado',
   TICKET_ASSIGNED: 'Chamado atribuído',
   TICKET_REOPENED: 'Chamado reaberto',
+  QUICK_REPLY_CREATED: 'Resposta rápida criada',
+  QUICK_REPLY_UPDATED: 'Resposta rápida atualizada',
+  QUICK_REPLY_STATUS_CHANGED: 'Status da resposta rápida alterado',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -80,4 +83,5 @@ export const AUDIT_ENTITY_LABELS = {
   Category: 'Categoria',
   Department: 'Departamento',
   RefreshToken: 'Sessão / Token',
+  QuickReply: 'Resposta rápida',
 };

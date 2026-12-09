@@ -79,8 +79,9 @@ const DEMO_USERS = [
  * @returns {Promise<{ categories: number, departments: number, users: number }>}
  */
 export async function seedDatabase(prisma) {
+  const categoryMap = new Map();
   for (const category of DEFAULT_CATEGORIES) {
-    await prisma.category.upsert({
+    const saved = await prisma.category.upsert({
       where: { name: category.name },
       update: { description: category.description },
       create: {
@@ -89,6 +90,60 @@ export async function seedDatabase(prisma) {
         active: true,
       },
     });
+    categoryMap.set(category.name, saved.id);
+  }
+
+  const DEFAULT_QUICK_REPLIES = [
+    {
+      title: 'Confirmação de recebimento do chamado',
+      content:
+        'Olá! Recebemos sua solicitação e já iniciamos a análise técnica. Em breve retornaremos com uma atualização.',
+      categoryName: null,
+      isInternal: false,
+    },
+    {
+      title: 'Solicitação de mais informações',
+      content:
+        'Para avançarmos no diagnóstico, por favor informe: 1) Em qual tela ou sistema o erro ocorre; 2) O horário aproximado da ocorrência; 3) Se outros colegas enfrentam o mesmo problema.',
+      categoryName: null,
+      isInternal: false,
+    },
+    {
+      title: 'Solicitação de captura de tela',
+      content:
+        'Poderia anexar uma captura de tela completa exibindo a mensagem de erro ou comportamento inesperado?',
+      categoryName: 'Software',
+      isInternal: false,
+    },
+    {
+      title: 'Orientação para reiniciar equipamento',
+      content:
+        'Por favor, salve seus arquivos em aberto, reinicie o equipamento completamente e verifique se o problema persiste após o login.',
+      categoryName: 'Hardware',
+      isInternal: false,
+    },
+    {
+      title: 'Checklist interno de triagem inicial',
+      content:
+        'Nota interna: validar se há incidentes correlatos na mesma categoria, confirmar patrimônio/equipamento do solicitante e registrar evidências antes do escalonamento.',
+      categoryName: null,
+      isInternal: true,
+    },
+  ];
+
+  for (const qr of DEFAULT_QUICK_REPLIES) {
+    const existing = await prisma.quickReply.findFirst({ where: { title: qr.title } });
+    if (!existing) {
+      await prisma.quickReply.create({
+        data: {
+          title: qr.title,
+          content: qr.content,
+          categoryId: qr.categoryName ? categoryMap.get(qr.categoryName) ?? null : null,
+          isInternal: qr.isInternal,
+          active: true,
+        },
+      });
+    }
   }
 
   const departmentMap = new Map();

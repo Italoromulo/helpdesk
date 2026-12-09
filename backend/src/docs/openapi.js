@@ -1219,6 +1219,65 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/quick-replies': {
+      get: {
+        tags: ['QuickReplies'],
+        summary: 'List quick reply templates (TECHNICIAN and ADMIN)',
+        security: bearerAuth,
+        parameters: [
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'categoryId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'isInternal', in: 'query', schema: { type: 'boolean' } },
+          { name: 'includeInactive', in: 'query', schema: { type: 'boolean' } },
+        ],
+        responses: {
+          200: { description: 'Quick reply list' },
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+        },
+      },
+      post: {
+        tags: ['QuickReplies'],
+        summary: 'Create quick reply template (ADMIN only)',
+        security: bearerAuth,
+        responses: {
+          201: { description: 'Quick reply created' },
+          400: errorResponse('Validation error'),
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/quick-replies/{id}': {
+      patch: {
+        tags: ['QuickReplies'],
+        summary: 'Update quick reply template (ADMIN only)',
+        security: bearerAuth,
+        parameters: [uuidPathParam('id', 'Quick Reply ID')],
+        responses: {
+          200: { description: 'Quick reply updated' },
+          400: errorResponse('Validation error'),
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+          404: errorResponse('Not found'),
+        },
+      },
+    },
+    '/api/quick-replies/{id}/status': {
+      patch: {
+        tags: ['QuickReplies'],
+        summary: 'Activate or deactivate quick reply template (ADMIN only)',
+        security: bearerAuth,
+        parameters: [uuidPathParam('id', 'Quick Reply ID')],
+        responses: {
+          200: { description: 'Quick reply status updated' },
+          400: errorResponse('Validation error'),
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+          404: errorResponse('Not found'),
+        },
+      },
+    },
   },
 };
 
