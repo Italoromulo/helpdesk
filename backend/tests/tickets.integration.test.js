@@ -293,6 +293,21 @@ describe('Tickets Integration Tests (/api/tickets)', () => {
     expect(adminDetail.status).toBe(200);
     expect(adminDetail.body.ticket.comments).toHaveLength(2);
 
+    // List _count.comments excludes internal notes for EMPLOYEE, includes them for ADMIN
+    const emp1List = await request(app)
+      .get('/api/tickets')
+      .query({ search: ticket.protocol })
+      .set('Authorization', `Bearer ${employee1.accessToken}`);
+    expect(emp1List.status).toBe(200);
+    expect(emp1List.body.data[0]._count.comments).toBe(1);
+
+    const adminList = await request(app)
+      .get('/api/tickets')
+      .query({ search: ticket.protocol })
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(adminList.status).toBe(200);
+    expect(adminList.body.data[0]._count.comments).toBe(2);
+
     // Employee2 cannot access employee1's ticket
     const emp2Detail = await request(app)
       .get(`/api/tickets/${ticket.id}`)
@@ -549,5 +564,39 @@ describe('Tickets Integration Tests (/api/tickets)', () => {
     expect(history).not.toBeNull();
     expect(history.oldValue).toBe('MEDIUM');
     expect(history.newValue).toBe('CRITICAL');
+  });
+
+  it('PATCH /api/tickets/:id/status by TECHNICIAN on unassigned OPEN -> IN_PROGRESS auto-assigns technicianId and logs ASSIGNED + STATUS_CHANGED', async () => {
+    const createRes = await request(app)
+      .post('/api/tickets')
+      .set('Authorization', `Bearer ${employee1.accessToken}`)
+      .send({
+        title: 'Implicit claim via status update',
+        description: 'Tech moves OPEN unassigned ticket to IN_PROGRESS',
+        categoryId: activeCategory.id,
+      });
+    const ticket = createRes.body.ticket;
+    createdTicketIds.push(ticket.id);
+
+    const statusRes = await request(app)
+      .patch(`/api/tickets/${ticket.id}/status`)
+      .set('Authorization', `Bearer ${tech1.accessToken}`)
+      .send({ status: 'IN_PROGRESS' });
+
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.ticket.status).toBe('IN_PROGRESS');
+    expect(statusRes.body.ticket.technicianId).toBe(tech1.user.id);
+
+    // Technician can still access and transition the ticket afterward
+    const detailRes = await request(app)
+      .get(`/api/tickets/${ticket.id}`)
+      .set('Authorization', `Bearer ${tech1.accessToken}`);
+    expect(detailRes.status).toBe(200);
+
+    const history = await prisma.ticketHistory.findMany({
+      where: { ticketId: ticket.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(history.map((h) => h.action)).toEqual(['CREATED', 'ASSIGNED', 'STATUS_CHANGED']);
   });
 });

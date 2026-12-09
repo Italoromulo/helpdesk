@@ -94,7 +94,8 @@ export const ticketsService = {
           ...TICKET_SUMMARY_INCLUDE,
           _count: {
             select: {
-              comments: true,
+              comments:
+                user.role === 'EMPLOYEE' ? { where: { isInternal: false } } : true,
               attachments: true,
             },
           },
@@ -262,7 +263,16 @@ export const ticketsService = {
       (existing.status === 'RESOLVED' || existing.status === 'CLOSED') &&
       newStatus === 'IN_PROGRESS';
 
+    const isImplicitClaim =
+      existing.status === 'OPEN' &&
+      newStatus === 'IN_PROGRESS' &&
+      !existing.technicianId &&
+      user.role === 'TECHNICIAN';
+
     const updateData = { status: newStatus };
+    if (isImplicitClaim) {
+      updateData.technicianId = user.id;
+    }
     if (newStatus === 'RESOLVED') {
       updateData.resolvedAt = new Date();
     } else if (newStatus === 'CLOSED') {
@@ -279,11 +289,43 @@ export const ticketsService = {
         : 'STATUS_CHANGED';
 
     return prisma.$transaction(async (tx) => {
-      const updated = await tx.ticket.update({
-        where: { id },
-        data: updateData,
-        include: TICKET_SUMMARY_INCLUDE,
-      });
+      let updated;
+      if (isImplicitClaim) {
+        const claimResult = await tx.ticket.updateMany({
+          where: { id, status: 'OPEN', technicianId: null },
+          data: updateData,
+        });
+        if (claimResult.count === 0) {
+          throw new AppError(
+            'Ticket is not open or has already been claimed',
+            409,
+            'TICKET_ALREADY_CLAIMED'
+          );
+        }
+        updated = await tx.ticket.findUnique({
+          where: { id },
+          include: TICKET_SUMMARY_INCLUDE,
+        });
+      } else {
+        updated = await tx.ticket.update({
+          where: { id },
+          data: updateData,
+          include: TICKET_SUMMARY_INCLUDE,
+        });
+      }
+
+      if (isImplicitClaim) {
+        await tx.ticketHistory.create({
+          data: {
+            ticketId: id,
+            actorId: user.id,
+            action: 'ASSIGNED',
+            field: 'technicianId',
+            oldValue: null,
+            newValue: user.id,
+          },
+        });
+      }
 
       await tx.ticketHistory.create({
         data: {
