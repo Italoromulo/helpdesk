@@ -10,19 +10,14 @@ import { getHomeRouteForUser } from './features/auth/authUtils.js';
 import TicketListPage from './features/tickets/TicketListPage.jsx';
 import NewTicketPage from './features/tickets/NewTicketPage.jsx';
 import TicketDetailPage from './features/tickets/TicketDetailPage.jsx';
+import DashboardPage from './features/dashboard/DashboardPage.jsx';
+import UsersPage from './features/admin/UsersPage.jsx';
+import CategoriesDepartmentsPage from './features/admin/CategoriesDepartmentsPage.jsx';
+import AuditLogsPage from './features/admin/AuditLogsPage.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
   return <Navigate to={getHomeRouteForUser(user)} replace />;
-}
-
-function PlaceholderPage({ title, description }) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-      <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
-      <p className="mt-1 text-sm text-slate-500">{description}</p>
-    </div>
-  );
 }
 
 export default function App() {
@@ -44,42 +39,11 @@ export default function App() {
               <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
 
               <Route element={<ProtectedRoute roles={['ADMIN']} />}>
-                <Route
-                  path="/admin/dashboard"
-                  element={
-                    <PlaceholderPage
-                      title="Dashboard"
-                      description="Indicadores e métricas de atendimento."
-                    />
-                  }
-                />
-                <Route
-                  path="/admin/users"
-                  element={
-                    <PlaceholderPage
-                      title="Usuários"
-                      description="Gestão de usuários e permissões."
-                    />
-                  }
-                />
-                <Route
-                  path="/admin/settings"
-                  element={
-                    <PlaceholderPage
-                      title="Configurações"
-                      description="Departamentos e categorias de atendimento."
-                    />
-                  }
-                />
-                <Route
-                  path="/admin/audit"
-                  element={
-                    <PlaceholderPage
-                      title="Auditoria"
-                      description="Registro de atividades do sistema."
-                    />
-                  }
-                />
+                <Route path="/admin/dashboard" element={<DashboardPage />} />
+                <Route path="/admin/users" element={<UsersPage />} />
+                <Route path="/admin/settings" element={<CategoriesDepartmentsPage />} />
+                <Route path="/admin/audit" element={<AuditLogsPage />} />
+                <Route path="/admin/audit-logs" element={<Navigate to="/admin/audit" replace />} />
               </Route>
             </Route>
           </Route>

@@ -36,6 +36,12 @@ export const ROLE_LABELS = {
   ADMIN: 'Administrador',
 };
 
+export const ROLE_VARIANTS = {
+  EMPLOYEE: 'default',
+  TECHNICIAN: 'info',
+  ADMIN: 'warning',
+};
+
 export const ACTION_LABELS = {
   CREATED: 'Chamado criado',
   STATUS_CHANGED: 'Status alterado',
@@ -47,4 +53,31 @@ export const ACTION_LABELS = {
   ATTACHMENT_ADDED: 'Anexo adicionado',
   REOPENED: 'Chamado reaberto',
   CANCELLED: 'Chamado cancelado',
+};
+
+export const AUDIT_ACTION_LABELS = {
+  AUTH_REGISTER: 'Cadastro de usuário',
+  AUTH_LOGIN_SUCCESS: 'Login realizado',
+  AUTH_LOGIN_FAILED: 'Falha de login',
+  AUTH_LOGOUT: 'Logout realizado',
+  AUTH_REFRESH_REUSE_DETECTED: 'Reuso de token detectado',
+  AUTH_PASSWORD_RESET_REQUESTED: 'Redefinição de senha solicitada',
+  AUTH_PASSWORD_RESET_COMPLETED: 'Senha redefinida',
+  USER_CREATED: 'Usuário criado',
+  USER_UPDATED: 'Usuário atualizado',
+  USER_STATUS_CHANGED: 'Status do usuário alterado',
+  CATEGORY_CREATED: 'Categoria criada',
+  CATEGORY_UPDATED: 'Categoria atualizada',
+  DEPARTMENT_CREATED: 'Departamento criado',
+  DEPARTMENT_UPDATED: 'Departamento atualizado',
+  TICKET_ASSIGNED: 'Chamado atribuído',
+  TICKET_REOPENED: 'Chamado reaberto',
+};
+
+export const AUDIT_ENTITY_LABELS = {
+  User: 'Usuário',
+  TICKET: 'Chamado',
+  Category: 'Categoria',
+  Department: 'Departamento',
+  RefreshToken: 'Sessão / Token',
 };
