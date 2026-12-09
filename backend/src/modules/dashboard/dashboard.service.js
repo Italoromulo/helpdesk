@@ -1,0 +1,170 @@
+import { prisma } from '../../config/prisma.js';
+
+const PRIORITY_ORDER = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const IN_PROGRESS_STATUSES = new Set(['IN_PROGRESS', 'WAITING_USER']);
+const RESOLVED_STATUSES = new Set(['RESOLVED', 'CLOSED']);
+
+function roundTo2Decimals(value) {
+  return Number(value.toFixed(2));
+}
+
+function computeAvgResolutionHours(tickets) {
+  if (!tickets || tickets.length === 0) {
+    return 0;
+  }
+
+  let totalHours = 0;
+  for (const ticket of tickets) {
+    totalHours += (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) / 3600000;
+  }
+
+  return roundTo2Decimals(totalHours / tickets.length);
+}
+
+export const dashboardService = {
+  /**
+   * Compute admin dashboard metrics from live PostgreSQL records.
+   */
+  async getSummary() {
+    const [statusGroups, priorityGroups, categories, technicians, techStatusGroups, resolvedTickets] =
+      await Promise.all([
+        prisma.ticket.groupBy({
+          by: ['status'],
+          _count: { _all: true },
+        }),
+        prisma.ticket.groupBy({
+          by: ['priority'],
+          _count: { _all: true },
+        }),
+        prisma.category.findMany({
+          select: {
+            id: true,
+            name: true,
+            _count: {
+              select: { tickets: true },
+            },
+          },
+        }),
+        prisma.user.findMany({
+          where: { role: 'TECHNICIAN' },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        }),
+        prisma.ticket.groupBy({
+          by: ['technicianId', 'status'],
+          where: { technicianId: { not: null } },
+          _count: { _all: true },
+        }),
+        prisma.ticket.findMany({
+          where: {
+            resolvedAt: { not: null },
+            status: { not: 'CANCELLED' },
+          },
+          select: {
+            technicianId: true,
+            createdAt: true,
+            resolvedAt: true,
+          },
+        }),
+      ]);
+
+    let total = 0;
+    let open = 0;
+    let inProgress = 0;
+    let resolved = 0;
+
+    for (const group of statusGroups) {
+      const count = group._count._all;
+      total += count;
+      if (group.status === 'OPEN') {
+        open += count;
+      } else if (IN_PROGRESS_STATUSES.has(group.status)) {
+        inProgress += count;
+      } else if (RESOLVED_STATUSES.has(group.status)) {
+        resolved += count;
+      }
+    }
+
+    const priorityMap = new Map(
+      priorityGroups.map((group) => [group.priority, group._count._all])
+    );
+    const byPriority = PRIORITY_ORDER.map((priority) => ({
+      priority,
+      count: priorityMap.get(priority) ?? 0,
+    }));
+
+    const byCategory = categories
+      .map((category) => ({
+        categoryId: category.id,
+        categoryName: category.name,
+        count: category._count.tickets,
+      }))
+      .sort((a, b) => b.count - a.count || a.categoryName.localeCompare(b.categoryName));
+
+    const avgResolutionHours = computeAvgResolutionHours(resolvedTickets);
+
+    const techCountsMap = new Map();
+    for (const group of techStatusGroups) {
+      if (!group.technicianId) continue;
+      const current = techCountsMap.get(group.technicianId) ?? {
+        assignedCount: 0,
+        resolvedCount: 0,
+      };
+      const count = group._count._all;
+      current.assignedCount += count;
+      if (RESOLVED_STATUSES.has(group.status)) {
+        current.resolvedCount += count;
+      }
+      techCountsMap.set(group.technicianId, current);
+    }
+
+    const resolvedByTechMap = new Map();
+    for (const ticket of resolvedTickets) {
+      if (!ticket.technicianId) continue;
+      const list = resolvedByTechMap.get(ticket.technicianId);
+      if (list) {
+        list.push(ticket);
+      } else {
+        resolvedByTechMap.set(ticket.technicianId, [ticket]);
+      }
+    }
+
+    const technicianPerformance = technicians
+      .map((tech) => {
+        const counts = techCountsMap.get(tech.id) ?? {
+          assignedCount: 0,
+          resolvedCount: 0,
+        };
+        return {
+          technicianId: tech.id,
+          name: tech.name,
+          email: tech.email,
+          assignedCount: counts.assignedCount,
+          resolvedCount: counts.resolvedCount,
+          avgResolutionHours: computeAvgResolutionHours(resolvedByTechMap.get(tech.id)),
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.resolvedCount - a.resolvedCount ||
+          b.assignedCount - a.assignedCount ||
+          a.name.localeCompare(b.name)
+      );
+
+    return {
+      total,
+      open,
+      inProgress,
+      resolved,
+      avgResolutionHours,
+      byPriority,
+      byCategory,
+      technicianPerformance,
+    };
+  },
+};
+
+export default dashboardService;

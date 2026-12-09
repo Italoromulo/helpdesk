@@ -2,8 +2,10 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+import { openApiSpec } from './docs/openapi.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 import departmentsRoutes from './modules/departments/departments.routes.js';
@@ -13,6 +15,8 @@ import commentsRoutes from './modules/comments/comments.routes.js';
 import attachmentsRoutes, {
   ticketAttachmentsRouter,
 } from './modules/attachments/attachments.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
+import auditRoutes from './modules/audit/audit.routes.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -46,6 +50,12 @@ export function createApp() {
   app.use('/api/tickets/:id/comments', commentsRoutes);
   app.use('/api/tickets/:id/attachments', ticketAttachmentsRouter);
   app.use('/api/attachments', attachmentsRoutes);
+  app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/audit-logs', auditRoutes);
+  app.get('/api/docs.json', (_req, res) => {
+    res.status(200).json(openApiSpec);
+  });
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
   app.use(errorHandler);
 

@@ -28,3 +28,19 @@ export const optionalBooleanQuery = z.preprocess((value) => {
   }
   return value;
 }, z.boolean().optional());
+
+/**
+ * Build standard pagination metadata for paginated list endpoints.
+ * @param {number} page
+ * @param {number} limit
+ * @param {number} total
+ * @returns {{ page: number, limit: number, total: number, totalPages: number }}
+ */
+export function buildPaginationMeta(page, limit, total) {
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+}

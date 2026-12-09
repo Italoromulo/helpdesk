@@ -1,4 +1,5 @@
 import { prisma } from '../config/prisma.js';
+import { buildPaginationMeta } from '../utils/http.js';
 
 /**
  * Audit logging service backed by Prisma AuditLog.
@@ -42,6 +43,56 @@ export const auditService = {
         details: details ?? undefined,
       },
     });
+  },
+
+  /**
+   * List audit logs with optional filtering by action, entityType, and actorId, plus pagination.
+   * @param {object} [filters={}]
+   * @param {string} [filters.action]
+   * @param {string} [filters.entityType]
+   * @param {string} [filters.actorId]
+   * @param {number} [filters.page=1]
+   * @param {number} [filters.limit=15]
+   */
+  async list({ action, entityType, actorId, page = 1, limit = 15 } = {}) {
+    const where = {};
+
+    if (action !== undefined) {
+      where.action = action;
+    }
+    if (entityType !== undefined) {
+      where.entityType = entityType;
+    }
+    if (actorId !== undefined) {
+      where.actorId = actorId;
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [logs, total] = await Promise.all([
+      prisma.auditLog.findMany({
+        where,
+        include: {
+          actor: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.auditLog.count({ where }),
+    ]);
+
+    return {
+      data: logs,
+      meta: buildPaginationMeta(page, limit, total),
+    };
   },
 };
 
