@@ -184,6 +184,39 @@ export async function seedDatabase(prisma) {
     }
   }
 
+  const DEFAULT_SLA_POLICIES = [
+    { priority: 'LOW', firstResponseMinutes: 480, resolutionMinutes: 4320 },
+    { priority: 'MEDIUM', firstResponseMinutes: 240, resolutionMinutes: 1440 },
+    { priority: 'HIGH', firstResponseMinutes: 60, resolutionMinutes: 480 },
+    { priority: 'CRITICAL', firstResponseMinutes: 15, resolutionMinutes: 240 },
+  ];
+
+  for (const policy of DEFAULT_SLA_POLICIES) {
+    await prisma.slaPolicy.upsert({
+      where: { priority: policy.priority },
+      update: {},
+      create: {
+        priority: policy.priority,
+        firstResponseMinutes: policy.firstResponseMinutes,
+        resolutionMinutes: policy.resolutionMinutes,
+        warningThresholdPct: 80,
+        useBusinessHours: true,
+      },
+    });
+  }
+
+  const existingCalendar = await prisma.businessCalendar.findFirst();
+  if (!existingCalendar) {
+    await prisma.businessCalendar.create({
+      data: {
+        timezone: 'America/Sao_Paulo',
+        workDays: [1, 2, 3, 4, 5],
+        startTime: '09:00',
+        endTime: '18:00',
+      },
+    });
+  }
+
   return {
     categories: DEFAULT_CATEGORIES.length,
     departments: DEFAULT_DEPARTMENTS.length,

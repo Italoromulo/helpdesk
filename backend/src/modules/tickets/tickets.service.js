@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../errors/AppError.js';
 import { auditService } from '../../services/audit.service.js';
+import { slaService } from '../sla/sla.service.js';
 import { generateProtocol } from './protocol.js';
 import { canAccessTicket, validateTransition } from './ticketStateMachine.js';
 
@@ -38,6 +39,7 @@ export const ticketsService = {
       categoryId,
       technicianId,
       unassigned,
+      slaStatus,
       sortBy = 'createdAt',
       sortOrder = 'desc',
       page = 1,
@@ -88,6 +90,37 @@ export const ticketsService = {
     const where = conditions.length > 0 ? { AND: conditions } : {};
     const skip = (page - 1) * limit;
 
+    if (slaStatus) {
+      const allMatching = await prisma.ticket.findMany({
+        where,
+        include: {
+          ...TICKET_SUMMARY_INCLUDE,
+          _count: {
+            select: {
+              comments:
+                user.role === 'EMPLOYEE' ? { where: { isInternal: false } } : true,
+              attachments: true,
+            },
+          },
+        },
+        orderBy: { [sortBy]: sortOrder },
+      });
+
+      const enrichedAll = await slaService.enrichTicketsWithSla(allMatching);
+      const filtered = enrichedAll.filter((t) => t.sla?.overallStatus === slaStatus);
+      const total = filtered.length;
+
+      return {
+        data: filtered.slice(skip, skip + limit),
+        meta: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
+    }
+
     const [tickets, total] = await Promise.all([
       prisma.ticket.findMany({
         where,
@@ -108,8 +141,10 @@ export const ticketsService = {
       prisma.ticket.count({ where }),
     ]);
 
+    const enrichedTickets = await slaService.enrichTicketsWithSla(tickets);
+
     return {
-      data: tickets,
+      data: enrichedTickets,
       meta: {
         page,
         limit,
@@ -134,6 +169,8 @@ export const ticketsService = {
 
     return prisma.$transaction(async (tx) => {
       const protocol = await generateProtocol(tx);
+      const now = new Date();
+      const deadlines = await slaService.calculateInitialDeadlines(priority, now, tx);
 
       const ticket = await tx.ticket.create({
         data: {
@@ -144,6 +181,9 @@ export const ticketsService = {
           priority,
           requesterId: user.id,
           status: 'OPEN',
+          createdAt: now,
+          firstResponseDueAt: deadlines.firstResponseDueAt,
+          resolutionDueAt: deadlines.resolutionDueAt,
         },
         include: TICKET_SUMMARY_INCLUDE,
       });
@@ -158,7 +198,8 @@ export const ticketsService = {
         },
       });
 
-      return ticket;
+      const [enriched] = await slaService.enrichTicketsWithSla([ticket], now, tx);
+      return enriched;
     });
   },
 
@@ -212,6 +253,9 @@ export const ticketsService = {
             },
           },
         },
+        slaBreaches: {
+          orderBy: { detectedAt: 'desc' },
+        },
       },
     });
 
@@ -230,7 +274,21 @@ export const ticketsService = {
       ticket.comments = ticket.comments.filter((comment) => !comment.isInternal);
     }
 
-    return ticket;
+    const now = new Date();
+    const [enriched] = await slaService.enrichTicketsWithSla([ticket], now);
+    await slaService.recordBreachesIfNeeded(ticket, enriched.sla);
+    if (
+      (enriched.sla.firstResponseStatus === 'BREACHED' ||
+        enriched.sla.resolutionStatus === 'BREACHED') &&
+      ticket.slaBreaches
+    ) {
+      enriched.slaBreaches = await prisma.slaBreachLog.findMany({
+        where: { ticketId: ticket.id },
+        orderBy: { detectedAt: 'desc' },
+      });
+    }
+
+    return enriched;
   },
 
   /**
@@ -243,8 +301,15 @@ export const ticketsService = {
       select: {
         id: true,
         status: true,
+        priority: true,
+        createdAt: true,
         requesterId: true,
         technicianId: true,
+        firstResponseAt: true,
+        firstResponseDueAt: true,
+        resolutionDueAt: true,
+        slaPausedAt: true,
+        slaPausedMinutes: true,
       },
     });
 
@@ -277,17 +342,25 @@ export const ticketsService = {
       !existing.technicianId &&
       user.role === 'TECHNICIAN';
 
+    const now = new Date();
     const updateData = { status: newStatus };
     if (isImplicitClaim) {
       updateData.technicianId = user.id;
     }
+    if (newStatus === 'WAITING_USER' && existing.status !== 'WAITING_USER') {
+      updateData.slaPausedAt = now;
+    }
     if (newStatus === 'RESOLVED') {
-      updateData.resolvedAt = new Date();
+      updateData.resolvedAt = now;
+      if (!existing.firstResponseAt) {
+        updateData.firstResponseAt = now;
+      }
     } else if (newStatus === 'CLOSED') {
-      updateData.closedAt = new Date();
+      updateData.closedAt = now;
     } else if (isReopen) {
       updateData.resolvedAt = null;
       updateData.closedAt = null;
+      updateData.slaPausedAt = null;
     }
 
     const historyAction = isReopen
@@ -297,6 +370,14 @@ export const ticketsService = {
         : 'STATUS_CHANGED';
 
     return prisma.$transaction(async (tx) => {
+      if (existing.status === 'WAITING_USER' && newStatus !== 'WAITING_USER') {
+        const pauseExt = await slaService.computePauseExtension(existing, now, tx);
+        updateData.slaPausedAt = null;
+        updateData.slaPausedMinutes = pauseExt.slaPausedMinutes;
+        updateData.firstResponseDueAt = pauseExt.firstResponseDueAt;
+        updateData.resolutionDueAt = pauseExt.resolutionDueAt;
+      }
+
       let updated;
       if (isImplicitClaim) {
         const claimResult = await tx.ticket.updateMany({
@@ -364,7 +445,9 @@ export const ticketsService = {
         );
       }
 
-      return updated;
+      const [enriched] = await slaService.enrichTicketsWithSla([updated], now, tx);
+      await slaService.recordBreachesIfNeeded(updated, enriched.sla, tx);
+      return enriched;
     });
   },
 
@@ -377,6 +460,11 @@ export const ticketsService = {
       select: {
         id: true,
         priority: true,
+        createdAt: true,
+        firstResponseAt: true,
+        firstResponseDueAt: true,
+        resolutionDueAt: true,
+        slaPausedMinutes: true,
         technicianId: true,
       },
     });
@@ -394,9 +482,20 @@ export const ticketsService = {
     }
 
     return prisma.$transaction(async (tx) => {
+      const now = new Date();
+      let deadlineUpdate = {};
+      if (existing.priority !== priority) {
+        deadlineUpdate = await slaService.recalculateOnPriorityChange(
+          existing,
+          priority,
+          now,
+          tx
+        );
+      }
+
       const updated = await tx.ticket.update({
         where: { id },
-        data: { priority },
+        data: { priority, ...deadlineUpdate },
         include: TICKET_SUMMARY_INCLUDE,
       });
 
@@ -413,7 +512,8 @@ export const ticketsService = {
         });
       }
 
-      return updated;
+      const [enriched] = await slaService.enrichTicketsWithSla([updated], now, tx);
+      return enriched;
     });
   },
 

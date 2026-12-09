@@ -75,6 +75,10 @@ export const AUDIT_ACTION_LABELS = {
   QUICK_REPLY_CREATED: 'Resposta rápida criada',
   QUICK_REPLY_UPDATED: 'Resposta rápida atualizada',
   QUICK_REPLY_STATUS_CHANGED: 'Status da resposta rápida alterado',
+  SLA_POLICY_UPDATED: 'Política de SLA atualizada',
+  SLA_CALENDAR_UPDATED: 'Calendário de SLA atualizado',
+  SLA_HOLIDAY_CREATED: 'Feriado de SLA cadastrado',
+  SLA_HOLIDAY_DELETED: 'Feriado de SLA removido',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -84,4 +88,27 @@ export const AUDIT_ENTITY_LABELS = {
   Department: 'Departamento',
   RefreshToken: 'Sessão / Token',
   QuickReply: 'Resposta rápida',
+  SlaPolicy: 'Política de SLA',
+  BusinessCalendar: 'Calendário comercial',
+  BusinessHoliday: 'Feriado',
+};
+
+export const SLA_STATUS_LABELS = {
+  ON_TRACK: 'No prazo',
+  AT_RISK: 'Próx. vencimento',
+  BREACHED: 'Violado',
+  PAUSED: 'Pausado',
+  MET: 'Cumprido',
+  CANCELLED: 'Cancelado',
+  'N/A': 'Sem SLA',
+};
+
+export const SLA_STATUS_VARIANTS = {
+  ON_TRACK: 'success',
+  AT_RISK: 'warning',
+  BREACHED: 'danger',
+  PAUSED: 'neutral',
+  MET: 'info',
+  CANCELLED: 'default',
+  'N/A': 'default',
 };

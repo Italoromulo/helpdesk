@@ -1278,6 +1278,80 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/sla/policies': {
+      get: {
+        tags: ['SLA'],
+        summary: 'Get SLA policies, business calendar, and holidays (ADMIN only)',
+        security: bearerAuth,
+        responses: {
+          200: { description: 'SLA configuration' },
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/sla/policies/{priority}': {
+      put: {
+        tags: ['SLA'],
+        summary: 'Update SLA policy for a priority (ADMIN only)',
+        security: bearerAuth,
+        parameters: [
+          {
+            name: 'priority',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] },
+          },
+        ],
+        responses: {
+          200: { description: 'Policy updated' },
+          400: errorResponse('Validation error'),
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/sla/calendar': {
+      put: {
+        tags: ['SLA'],
+        summary: 'Update business hours calendar (ADMIN only)',
+        security: bearerAuth,
+        responses: {
+          200: { description: 'Calendar updated' },
+          400: errorResponse('Validation error'),
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/sla/holidays': {
+      post: {
+        tags: ['SLA'],
+        summary: 'Create business holiday (ADMIN only)',
+        security: bearerAuth,
+        responses: {
+          201: { description: 'Holiday created' },
+          400: errorResponse('Validation error'),
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+          409: errorResponse('Holiday already exists'),
+        },
+      },
+    },
+    '/api/sla/holidays/{id}': {
+      delete: {
+        tags: ['SLA'],
+        summary: 'Delete business holiday (ADMIN only)',
+        security: bearerAuth,
+        parameters: [uuidPathParam('id', 'Holiday ID')],
+        responses: {
+          200: { description: 'Holiday deleted' },
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+          404: errorResponse('Not found'),
+        },
+      },
+    },
   },
 };
 

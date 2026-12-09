@@ -1,4 +1,5 @@
 import { prisma } from '../../config/prisma.js';
+import { slaService } from '../sla/sla.service.js';
 
 const PRIORITY_ORDER = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const IN_PROGRESS_STATUSES = new Set(['IN_PROGRESS', 'WAITING_USER']);
@@ -26,50 +27,76 @@ export const dashboardService = {
    * Compute admin dashboard metrics from live PostgreSQL records.
    */
   async getSummary() {
-    const [statusGroups, priorityGroups, categories, technicians, techStatusGroups, resolvedTickets] =
-      await Promise.all([
-        prisma.ticket.groupBy({
-          by: ['status'],
-          _count: { _all: true },
-        }),
-        prisma.ticket.groupBy({
-          by: ['priority'],
-          _count: { _all: true },
-        }),
-        prisma.category.findMany({
-          select: {
-            id: true,
-            name: true,
-            _count: {
-              select: { tickets: true },
-            },
+    const [
+      statusGroups,
+      priorityGroups,
+      categories,
+      technicians,
+      techStatusGroups,
+      resolvedTickets,
+      slaCandidateTickets,
+    ] = await Promise.all([
+      prisma.ticket.groupBy({
+        by: ['status'],
+        _count: { _all: true },
+      }),
+      prisma.ticket.groupBy({
+        by: ['priority'],
+        _count: { _all: true },
+      }),
+      prisma.category.findMany({
+        select: {
+          id: true,
+          name: true,
+          _count: {
+            select: { tickets: true },
           },
-        }),
-        prisma.user.findMany({
-          where: { role: 'TECHNICIAN' },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        }),
-        prisma.ticket.groupBy({
-          by: ['technicianId', 'status'],
-          where: { technicianId: { not: null } },
-          _count: { _all: true },
-        }),
-        prisma.ticket.findMany({
-          where: {
-            resolvedAt: { not: null },
-            status: { not: 'CANCELLED' },
-          },
-          select: {
-            technicianId: true,
-            createdAt: true,
-            resolvedAt: true,
-          },
-        }),
-      ]);
+        },
+      }),
+      prisma.user.findMany({
+        where: { role: 'TECHNICIAN' },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      }),
+      prisma.ticket.groupBy({
+        by: ['technicianId', 'status'],
+        where: { technicianId: { not: null } },
+        _count: { _all: true },
+      }),
+      prisma.ticket.findMany({
+        where: {
+          resolvedAt: { not: null },
+          status: { not: 'CANCELLED' },
+        },
+        select: {
+          technicianId: true,
+          createdAt: true,
+          resolvedAt: true,
+        },
+      }),
+      prisma.ticket.findMany({
+        where: {
+          status: { not: 'CANCELLED' },
+          resolutionDueAt: { not: null },
+        },
+        select: {
+          id: true,
+          status: true,
+          priority: true,
+          createdAt: true,
+          resolvedAt: true,
+          closedAt: true,
+          firstResponseAt: true,
+          firstResponseDueAt: true,
+          resolutionDueAt: true,
+          slaPausedAt: true,
+          slaPausedMinutes: true,
+        },
+      }),
+    ]);
 
     let total = 0;
     let open = 0;
@@ -154,6 +181,36 @@ export const dashboardService = {
           a.name.localeCompare(b.name)
       );
 
+    const enrichedSlaTickets = await slaService.enrichTicketsWithSla(slaCandidateTickets);
+    let onTrack = 0;
+    let atRisk = 0;
+    let breached = 0;
+    let paused = 0;
+    let met = 0;
+    let firstResponseTotalHours = 0;
+    let firstResponseCount = 0;
+
+    for (const item of enrichedSlaTickets) {
+      const st = item.sla?.overallStatus;
+      if (st === 'ON_TRACK') onTrack += 1;
+      else if (st === 'AT_RISK') atRisk += 1;
+      else if (st === 'BREACHED') breached += 1;
+      else if (st === 'PAUSED') paused += 1;
+      else if (st === 'MET') met += 1;
+
+      if (item.firstResponseAt) {
+        firstResponseTotalHours +=
+          (item.firstResponseAt.getTime() - item.createdAt.getTime()) / 3600000;
+        firstResponseCount += 1;
+      }
+    }
+
+    const totalWithSla = onTrack + atRisk + breached + paused + met;
+    const complianceRate =
+      totalWithSla > 0 ? roundTo2Decimals(((totalWithSla - breached) / totalWithSla) * 100) : 100;
+    const avgFirstResponseHours =
+      firstResponseCount > 0 ? roundTo2Decimals(firstResponseTotalHours / firstResponseCount) : 0;
+
     return {
       total,
       open,
@@ -163,6 +220,15 @@ export const dashboardService = {
       byPriority,
       byCategory,
       technicianPerformance,
+      slaMetrics: {
+        complianceRate,
+        onTrack,
+        atRisk,
+        breached,
+        paused,
+        met,
+        avgFirstResponseHours,
+      },
     };
   },
 };

@@ -14,10 +14,18 @@ import { Table } from '../../components/ui/Table.jsx';
 import {
   PRIORITY_LABELS,
   PRIORITY_VARIANTS,
+  SLA_STATUS_LABELS,
+  SLA_STATUS_VARIANTS,
   STATUS_LABELS,
   STATUS_VARIANTS,
 } from '../../utils/labels.js';
-import { formatDateTime, PRIORITY_OPTIONS, STATUS_OPTIONS } from './ticketUtils.js';
+import {
+  formatDateTime,
+  formatSlaRemaining,
+  PRIORITY_OPTIONS,
+  SLA_STATUS_OPTIONS,
+  STATUS_OPTIONS,
+} from './ticketUtils.js';
 
 const SORT_OPTIONS = [
   { value: 'createdAt:desc', label: 'Mais recentes' },
@@ -45,6 +53,7 @@ export default function TicketListPage() {
   const [categoryId, setCategoryId] = useState('');
   const [technicianId, setTechnicianId] = useState('');
   const [unassigned, setUnassigned] = useState(false);
+  const [slaStatus, setSlaStatus] = useState('');
   const [sort, setSort] = useState('createdAt:desc');
   const [page, setPage] = useState(1);
 
@@ -111,6 +120,7 @@ export default function TicketListPage() {
       if (categoryId) params.set('categoryId', categoryId);
       if (isAdmin && technicianId) params.set('technicianId', technicianId);
       if (isStaff && unassigned) params.set('unassigned', 'true');
+      if (slaStatus) params.set('slaStatus', slaStatus);
 
       const res = await apiClient.get(`/tickets?${params.toString()}`);
       setTickets(res?.data || []);
@@ -131,6 +141,7 @@ export default function TicketListPage() {
     technicianId,
     isStaff,
     unassigned,
+    slaStatus,
   ]);
 
   useEffect(() => {
@@ -138,7 +149,7 @@ export default function TicketListPage() {
   }, [fetchTickets]);
 
   const hasActiveFilters = Boolean(
-    debouncedSearch || status || priority || categoryId || technicianId || unassigned
+    debouncedSearch || status || priority || categoryId || technicianId || unassigned || slaStatus
   );
 
   function handleResetFilters() {
@@ -149,6 +160,7 @@ export default function TicketListPage() {
     setCategoryId('');
     setTechnicianId('');
     setUnassigned(false);
+    setSlaStatus('');
     setSort('createdAt:desc');
     setPage(1);
   }
@@ -196,6 +208,41 @@ export default function TicketListPage() {
             {PRIORITY_LABELS[row.priority] || row.priority}
           </Badge>
         ),
+      },
+      {
+        key: 'sla',
+        header: 'SLA',
+        cellClassName: 'whitespace-nowrap',
+        render: (row) => {
+          const sla = row.sla;
+          if (!sla) return <span className="text-xs text-[#7C848D]">—</span>;
+          const remaining =
+            sla.firstResponseStatus !== 'MET' &&
+            typeof sla.firstResponseRemainingMinutes === 'number'
+              ? sla.firstResponseRemainingMinutes
+              : sla.resolutionRemainingMinutes;
+          const remainingLabel = formatSlaRemaining(remaining);
+
+          return (
+            <div className="space-y-0.5">
+              <Badge dot variant={SLA_STATUS_VARIANTS[sla.overallStatus] || 'default'}>
+                {SLA_STATUS_LABELS[sla.overallStatus] || sla.overallStatus}
+              </Badge>
+              {remainingLabel && (
+                <p
+                  className={[
+                    'text-[11px] tabular-nums',
+                    sla.overallStatus === 'BREACHED'
+                      ? 'font-medium text-[#B42318]'
+                      : 'text-[#5A626A]',
+                  ].join(' ')}
+                >
+                  {remainingLabel}
+                </p>
+              )}
+            </div>
+          );
+        },
       },
       {
         key: 'category',
@@ -304,6 +351,19 @@ export default function TicketListPage() {
         {(isAdmin || isStaff || hasActiveFilters) && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E5E1] pt-3">
             <div className="flex flex-wrap items-center gap-4">
+              <div className="w-48">
+                <Select
+                  aria-label="Filtrar por SLA"
+                  value={slaStatus}
+                  onChange={(e) => {
+                    setSlaStatus(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Todos os SLAs"
+                  options={SLA_STATUS_OPTIONS}
+                />
+              </div>
+
               {isAdmin && (
                 <div className="w-56">
                   <Select

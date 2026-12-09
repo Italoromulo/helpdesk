@@ -24,6 +24,7 @@ export const listTicketsSchema = {
     categoryId: z.string().uuid('Invalid category ID').optional(),
     technicianId: z.string().uuid('Invalid technician ID').optional(),
     unassigned: optionalBooleanQuery,
+    slaStatus: z.enum(['ON_TRACK', 'AT_RISK', 'BREACHED', 'PAUSED', 'MET']).optional(),
     sortBy: z.enum(['createdAt', 'updatedAt', 'priority']).default('createdAt'),
     sortOrder: z.enum(['asc', 'desc']).default('desc'),
     page: z.coerce.number().int().min(1).default(1),

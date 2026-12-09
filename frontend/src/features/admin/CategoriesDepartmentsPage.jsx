@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, FolderTree, Lock, Pencil, Plus, Power, Zap } from 'lucide-react';
+import { Building2, Clock, FolderTree, Lock, Pencil, Plus, Power, Zap } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -9,6 +9,7 @@ import { Input } from '../../components/ui/Input.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Select } from '../../components/ui/Select.jsx';
 import { Table } from '../../components/ui/Table.jsx';
+import { SlaSettingsPanel } from './SlaSettingsPanel.jsx';
 
 const RESOURCE_CONFIG = {
   categories: {
@@ -52,6 +53,16 @@ const RESOURCE_CONFIG = {
     emptyTitle: 'Nenhuma resposta rápida cadastrada',
     emptyDescription: 'Crie modelos de resposta para agilizar o atendimento dos técnicos.',
     icon: Zap,
+  },
+  sla: {
+    key: 'sla',
+    tabLabel: 'Políticas de SLA',
+    singular: 'Política de SLA',
+    article: 'a',
+    suffix: 'a',
+    createLabel: '',
+    endpoint: '/sla',
+    icon: Clock,
   },
 };
 
@@ -351,10 +362,12 @@ export default function CategoriesDepartmentsPage() {
           </p>
         </div>
 
-        <Button onClick={openCreateModal}>
-          <Plus className="h-4 w-4" />
-          {currentConfig.createLabel}
-        </Button>
+        {activeTab !== 'sla' && (
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
+            {currentConfig.createLabel}
+          </Button>
+        )}
       </div>
 
       {/* Tabs */}
@@ -388,16 +401,18 @@ export default function CategoriesDepartmentsPage() {
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.tabLabel}</span>
-                <span
-                  className={[
-                    'rounded-full px-2 py-0.5 text-xs tabular-nums',
-                    isActive
-                      ? 'bg-[#EBF5F2] text-[#0B463B]'
-                      : 'bg-[#F2F4F7] text-[#475467]',
-                  ].join(' ')}
-                >
-                  {count}
-                </span>
+                {tab.key !== 'sla' && (
+                  <span
+                    className={[
+                      'rounded-full px-2 py-0.5 text-xs tabular-nums',
+                      isActive
+                        ? 'bg-[#EBF5F2] text-[#0B463B]'
+                        : 'bg-[#F2F4F7] text-[#475467]',
+                    ].join(' ')}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -416,23 +431,27 @@ export default function CategoriesDepartmentsPage() {
         </Alert>
       )}
 
-      <Table
-        columns={columns}
-        data={currentItems}
-        loading={loading}
-        emptyState={
-          <EmptyState
-            icon={EmptyIcon}
-            title={currentConfig.emptyTitle}
-            description={currentConfig.emptyDescription}
-            action={
-              <Button size="sm" onClick={openCreateModal}>
-                {currentConfig.createLabel}
-              </Button>
-            }
-          />
-        }
-      />
+      {activeTab === 'sla' ? (
+        <SlaSettingsPanel />
+      ) : (
+        <Table
+          columns={columns}
+          data={currentItems}
+          loading={loading}
+          emptyState={
+            <EmptyState
+              icon={EmptyIcon}
+              title={currentConfig.emptyTitle}
+              description={currentConfig.emptyDescription}
+              action={
+                <Button size="sm" onClick={openCreateModal}>
+                  {currentConfig.createLabel}
+                </Button>
+              }
+            />
+          }
+        />
+      )}
 
       <Modal
         open={modalOpen}

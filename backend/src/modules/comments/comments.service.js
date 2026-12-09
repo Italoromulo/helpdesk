@@ -1,5 +1,6 @@
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../errors/AppError.js';
+import { slaService } from '../sla/sla.service.js';
 import { USER_PUBLIC_SELECT } from '../tickets/tickets.service.js';
 
 /**
@@ -40,8 +41,15 @@ export const commentsService = {
       select: {
         id: true,
         status: true,
+        priority: true,
+        createdAt: true,
         requesterId: true,
         technicianId: true,
+        firstResponseAt: true,
+        firstResponseDueAt: true,
+        resolutionDueAt: true,
+        slaPausedAt: true,
+        slaPausedMinutes: true,
       },
     });
 
@@ -89,7 +97,13 @@ export const commentsService = {
           ticket.requesterId === user.id &&
           ticket.technicianId !== user.id));
 
+    const isStaffFirstResponse =
+      !isInternal &&
+      (user.role === 'TECHNICIAN' || user.role === 'ADMIN') &&
+      !ticket.firstResponseAt;
+
     return prisma.$transaction(async (tx) => {
+      const now = new Date();
       const comment = await tx.ticketComment.create({
         data: {
           ticketId: ticket.id,
@@ -113,12 +127,30 @@ export const commentsService = {
         },
       });
 
-      if (shouldResumeFromWaiting) {
-        await tx.ticket.update({
-          where: { id: ticket.id },
-          data: { status: 'IN_PROGRESS' },
-        });
+      const ticketUpdateData = {};
+      if (isStaffFirstResponse) {
+        ticketUpdateData.firstResponseAt = now;
+      }
 
+      if (shouldResumeFromWaiting) {
+        const pauseExt = await slaService.computePauseExtension(ticket, now, tx);
+        ticketUpdateData.status = 'IN_PROGRESS';
+        ticketUpdateData.slaPausedAt = null;
+        ticketUpdateData.slaPausedMinutes = pauseExt.slaPausedMinutes;
+        ticketUpdateData.firstResponseDueAt = pauseExt.firstResponseDueAt;
+        ticketUpdateData.resolutionDueAt = pauseExt.resolutionDueAt;
+      }
+
+      if (Object.keys(ticketUpdateData).length > 0) {
+        const updatedTicket = await tx.ticket.update({
+          where: { id: ticket.id },
+          data: ticketUpdateData,
+        });
+        const [enriched] = await slaService.enrichTicketsWithSla([updatedTicket], now, tx);
+        await slaService.recordBreachesIfNeeded(updatedTicket, enriched.sla, tx);
+      }
+
+      if (shouldResumeFromWaiting) {
         await tx.ticketHistory.create({
           data: {
             ticketId: ticket.id,

@@ -18,6 +18,7 @@ import attachmentsRoutes, {
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
 import quickRepliesRoutes from './modules/quickReplies/quickReplies.routes.js';
+import slaRoutes from './modules/sla/sla.routes.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -55,6 +56,7 @@ export function createApp() {
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/audit-logs', auditRoutes);
   app.use('/api/quick-replies', quickRepliesRoutes);
+  app.use('/api/sla', slaRoutes);
   app.get('/api/docs.json', (_req, res) => {
     res.status(200).json(openApiSpec);
   });

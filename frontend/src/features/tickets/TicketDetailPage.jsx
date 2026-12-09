@@ -17,6 +17,7 @@ import {
 } from '../../utils/labels.js';
 import { TicketAttachments } from './components/TicketAttachments.jsx';
 import { TicketTimeline } from './components/TicketTimeline.jsx';
+import { TicketSlaPanel } from './components/TicketSlaPanel.jsx';
 import { QuickReplyPicker } from './components/QuickReplyPicker.jsx';
 import { formatDateTime, PRIORITY_OPTIONS } from './ticketUtils.js';
 
@@ -593,6 +594,8 @@ export default function TicketDetailPage() {
               </div>
             )}
           </div>
+
+          <TicketSlaPanel ticket={ticket} />
 
           <TicketTimeline history={history} />
         </div>

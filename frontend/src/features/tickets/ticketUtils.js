@@ -27,6 +27,30 @@ export const PRIORITY_OPTIONS = Object.entries(PRIORITY_LABELS).map(([value, lab
   label,
 }));
 
+export const SLA_STATUS_OPTIONS = [
+  { value: 'ON_TRACK', label: 'No prazo' },
+  { value: 'AT_RISK', label: 'Próx. vencimento' },
+  { value: 'BREACHED', label: 'Violado' },
+  { value: 'PAUSED', label: 'Pausado' },
+  { value: 'MET', label: 'Cumprido' },
+];
+
+export function formatSlaRemaining(minutes) {
+  if (typeof minutes !== 'number' || Number.isNaN(minutes)) return null;
+  const abs = Math.abs(Math.round(minutes));
+  const days = Math.floor(abs / 1440);
+  const hours = Math.floor((abs % 1440) / 60);
+  const mins = abs % 60;
+
+  const parts = [];
+  if (days > 0) parts.push(`${days}d`);
+  if (hours > 0) parts.push(`${hours}h`);
+  if (mins > 0 || parts.length === 0) parts.push(`${mins}m`);
+  const formatted = parts.slice(0, 2).join(' ');
+
+  return minutes < 0 ? `${formatted} em atraso` : `${formatted} rest.`;
+}
+
 export function formatDateTime(value) {
   if (!value) return '—';
   const date = new Date(value);

@@ -42,6 +42,12 @@ enum TicketAction {
   CANCELLED
 }
 
+enum SlaBreachType {
+  FIRST_RESPONSE_BREACH
+  RESOLUTION_BREACH
+  POLICY_RECALCULATED
+}
+
 model Department {
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @unique
@@ -131,19 +137,24 @@ model QuickReply {
 }
 
 model Ticket {
-  id           String       @id @default(uuid()) @db.Uuid
-  protocol     String       @unique
-  title        String
-  description  String       @db.Text
-  status       TicketStatus @default(OPEN)
-  priority     Priority     @default(MEDIUM)
-  categoryId   String       @db.Uuid
-  requesterId  String       @db.Uuid
-  technicianId String?      @db.Uuid
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  resolvedAt   DateTime?
-  closedAt     DateTime?
+  id                 String       @id @default(uuid()) @db.Uuid
+  protocol           String       @unique
+  title              String
+  description        String       @db.Text
+  status             TicketStatus @default(OPEN)
+  priority           Priority     @default(MEDIUM)
+  categoryId         String       @db.Uuid
+  requesterId        String       @db.Uuid
+  technicianId       String?      @db.Uuid
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  resolvedAt         DateTime?
+  closedAt           DateTime?
+  firstResponseAt    DateTime?
+  firstResponseDueAt DateTime?
+  resolutionDueAt    DateTime?
+  slaPausedAt        DateTime?
+  slaPausedMinutes   Int          @default(0)
 
   category    Category           @relation(fields: [categoryId], references: [id])
   requester   User               @relation("TicketRequester", fields: [requesterId], references: [id])
@@ -151,6 +162,7 @@ model Ticket {
   comments    TicketComment[]
   attachments TicketAttachment[]
   history     TicketHistory[]
+  slaBreaches SlaBreachLog[]
 
   @@index([status])
   @@index([priority])
@@ -159,6 +171,46 @@ model Ticket {
   @@index([technicianId])
   @@index([createdAt])
   @@index([protocol])
+}
+
+model SlaPolicy {
+  id                   String   @id @default(uuid()) @db.Uuid
+  priority             Priority @unique
+  firstResponseMinutes Int
+  resolutionMinutes    Int
+  warningThresholdPct  Int      @default(80)
+  useBusinessHours     Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
+}
+
+model BusinessCalendar {
+  id        String   @id @default(uuid()) @db.Uuid
+  timezone  String   @default("America/Sao_Paulo")
+  workDays  Int[]    @default([1, 2, 3, 4, 5])
+  startTime String   @default("09:00")
+  endTime   String   @default("18:00")
+  updatedAt DateTime @updatedAt
+}
+
+model BusinessHoliday {
+  id        String   @id @default(uuid()) @db.Uuid
+  date      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+}
+
+model SlaBreachLog {
+  id          String        @id @default(uuid()) @db.Uuid
+  ticketId    String        @db.Uuid
+  type        SlaBreachType
+  targetDueAt DateTime
+  detectedAt  DateTime      @default(now())
+  details     Json?
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([type])
 }
 
 model TicketComment {

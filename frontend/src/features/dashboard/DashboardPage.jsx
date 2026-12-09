@@ -194,6 +194,54 @@ export default function DashboardPage() {
             </div>
           </section>
 
+          {summary.slaMetrics && (
+            <section
+              aria-label="Indicadores de SLA"
+              className="overflow-hidden rounded-lg border border-[#E4E5E1] bg-white shadow-xs"
+            >
+              <div className="flex items-center justify-between border-b border-[#E4E5E1] bg-[#F6F7F5]/60 px-5 py-2.5">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5A626A]">
+                  Cumprimento de SLA
+                </h2>
+                <span className="text-xs font-semibold text-[#0B463B] tabular-nums">
+                  Conformidade: {summary.slaMetrics.complianceRate ?? 100}%
+                </span>
+              </div>
+              <div className="grid grid-cols-2 divide-y divide-[#E4E5E1] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+                <div className="px-5 py-3.5">
+                  <span className="text-xs text-[#5A626A]">1ª Resposta Média</span>
+                  <p className="mt-1 text-lg font-semibold text-[#14171A] tabular-nums">
+                    {formatHours(summary.slaMetrics.avgFirstResponseHours)}
+                  </p>
+                </div>
+                <div className="px-5 py-3.5">
+                  <span className="text-xs text-[#5A626A]">No Prazo</span>
+                  <p className="mt-1 text-lg font-semibold text-[#067647] tabular-nums">
+                    {(summary.slaMetrics.onTrack ?? 0) + (summary.slaMetrics.met ?? 0)}
+                  </p>
+                </div>
+                <div className="px-5 py-3.5">
+                  <span className="text-xs text-[#5A626A]">Próx. Vencimento</span>
+                  <p className="mt-1 text-lg font-semibold text-[#B54708] tabular-nums">
+                    {summary.slaMetrics.atRisk ?? 0}
+                  </p>
+                </div>
+                <div className="px-5 py-3.5">
+                  <span className="text-xs text-[#5A626A]">Pausados</span>
+                  <p className="mt-1 text-lg font-semibold text-[#475467] tabular-nums">
+                    {summary.slaMetrics.paused ?? 0}
+                  </p>
+                </div>
+                <div className="px-5 py-3.5">
+                  <span className="text-xs text-[#5A626A]">SLA Violado</span>
+                  <p className="mt-1 text-lg font-semibold text-[#B42318] tabular-nums">
+                    {summary.slaMetrics.breached ?? 0}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Charts */}
           <section className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-lg border border-[#E4E5E1] bg-white p-5 shadow-xs">
