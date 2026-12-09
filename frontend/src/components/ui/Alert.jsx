@@ -2,19 +2,19 @@ import { AlertCircle, CheckCircle2, Info, AlertTriangle, X } from 'lucide-react'
 
 const ALERT_STYLES = {
   info: {
-    wrapper: 'border-indigo-200 bg-indigo-50 text-indigo-900',
+    wrapper: 'border-[#BBE0D6] bg-[#EBF5F2] text-[#0B463B]',
     icon: Info,
   },
   success: {
-    wrapper: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+    wrapper: 'border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]',
     icon: CheckCircle2,
   },
   warning: {
-    wrapper: 'border-amber-200 bg-amber-50 text-amber-900',
+    wrapper: 'border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]',
     icon: AlertTriangle,
   },
   error: {
-    wrapper: 'border-rose-200 bg-rose-50 text-rose-900',
+    wrapper: 'border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]',
     icon: AlertCircle,
   },
 };
@@ -36,7 +36,7 @@ export function Alert({ variant = 'info', title, onClose, className = '', childr
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="flex-1">
-        {title && <p className="font-medium">{title}</p>}
+        {title && <p className="font-semibold">{title}</p>}
         {children && <div className={title ? 'mt-0.5' : ''}>{children}</div>}
       </div>
       {onClose && (

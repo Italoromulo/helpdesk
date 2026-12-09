@@ -14,21 +14,21 @@ export function Table({
   return (
     <div
       className={[
-        'overflow-x-auto rounded-lg border border-slate-200 bg-white',
+        'overflow-x-auto rounded-lg border border-[#E4E5E1] bg-white shadow-xs',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
     >
-      <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-        <thead className="bg-slate-50">
+      <table className="min-w-full divide-y divide-[#E4E5E1] text-left text-sm">
+        <thead className="bg-[#F6F7F5]">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
                 scope="col"
                 className={[
-                  'px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500',
+                  'px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#5A626A]',
                   col.headerClassName || '',
                 ]
                   .filter(Boolean)
@@ -39,11 +39,17 @@ export function Table({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 bg-white">
+        <tbody className="divide-y divide-[#E4E5E1] bg-white">
           {loading ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-slate-500">
-                Carregando...
+              <td colSpan={columns.length} className="px-4 py-10 text-center text-sm text-[#5A626A]">
+                <div className="inline-flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-[#E4E5E1] border-t-[#0F5C4D]"
+                  />
+                  <span>Carregando...</span>
+                </div>
               </td>
             </tr>
           ) : (
@@ -55,15 +61,15 @@ export function Table({
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   className={
                     onRowClick
-                      ? 'cursor-pointer transition-colors hover:bg-slate-50'
-                      : 'transition-colors hover:bg-slate-50/50'
+                      ? 'cursor-pointer transition-colors duration-100 hover:bg-[#F6F7F5]/90'
+                      : 'transition-colors duration-100 hover:bg-[#F6F7F5]/50'
                   }
                 >
                   {columns.map((col) => (
                     <td
                       key={col.key}
                       className={[
-                        'px-4 py-3 text-slate-700',
+                        'px-4 py-3 text-[#14171A]',
                         col.cellClassName || '',
                       ]
                         .filter(Boolean)

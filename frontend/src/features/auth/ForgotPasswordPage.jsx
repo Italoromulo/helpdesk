@@ -46,7 +46,7 @@ export function ForgotPasswordPage() {
       title="Recuperar senha"
       subtitle="Informe seu e-mail para receber um link de redefinição."
       footer={
-        <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-700">
+        <Link to="/login" className="font-semibold text-[#0F5C4D] hover:text-[#0B463B]">
           Voltar para o login
         </Link>
       }
@@ -59,7 +59,7 @@ export function ForgotPasswordPage() {
           </Alert>
           <Link
             to="/login"
-            className="inline-flex h-9 w-full items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex h-9 w-full items-center justify-center rounded-md border border-[#D5D7D2] bg-white px-4 text-sm font-medium text-[#14171A] shadow-xs transition-colors hover:bg-[#F6F7F5]"
           >
             Voltar para o login
           </Link>

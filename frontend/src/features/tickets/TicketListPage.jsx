@@ -52,12 +52,14 @@ export default function TicketListPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return undefined;
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   useEffect(() => {
     let active = true;
@@ -156,17 +158,21 @@ export default function TicketListPage() {
       {
         key: 'protocol',
         header: 'Protocolo',
-        cellClassName: 'whitespace-nowrap font-mono text-xs font-medium text-slate-900',
-        render: (row) => row.protocol,
+        cellClassName: 'whitespace-nowrap',
+        render: (row) => (
+          <span className="inline-block rounded bg-[#F6F7F5] px-2 py-0.5 font-mono text-xs font-semibold text-[#14171A] border border-[#E4E5E1]">
+            {row.protocol}
+          </span>
+        ),
       },
       {
         key: 'title',
         header: 'Título',
         render: (row) => (
           <div className="min-w-[200px]">
-            <p className="font-medium text-slate-900">{row.title}</p>
+            <p className="font-medium text-[#14171A]">{row.title}</p>
             {row.requester?.name && (
-              <p className="mt-0.5 text-xs text-slate-500">Solicitante: {row.requester.name}</p>
+              <p className="mt-0.5 text-xs text-[#5A626A]">Solicitante: {row.requester.name}</p>
             )}
           </div>
         ),
@@ -176,7 +182,7 @@ export default function TicketListPage() {
         header: 'Status',
         cellClassName: 'whitespace-nowrap',
         render: (row) => (
-          <Badge variant={STATUS_VARIANTS[row.status] || 'default'}>
+          <Badge dot variant={STATUS_VARIANTS[row.status] || 'default'}>
             {STATUS_LABELS[row.status] || row.status}
           </Badge>
         ),
@@ -186,7 +192,7 @@ export default function TicketListPage() {
         header: 'Prioridade',
         cellClassName: 'whitespace-nowrap',
         render: (row) => (
-          <Badge variant={PRIORITY_VARIANTS[row.priority] || 'default'}>
+          <Badge dot variant={PRIORITY_VARIANTS[row.priority] || 'default'}>
             {PRIORITY_LABELS[row.priority] || row.priority}
           </Badge>
         ),
@@ -194,20 +200,20 @@ export default function TicketListPage() {
       {
         key: 'category',
         header: 'Categoria',
-        cellClassName: 'whitespace-nowrap text-slate-600',
+        cellClassName: 'whitespace-nowrap text-[#5A626A]',
         render: (row) => row.category?.name || '—',
       },
       {
         key: 'technician',
         header: 'Técnico',
-        cellClassName: 'whitespace-nowrap text-slate-600',
+        cellClassName: 'whitespace-nowrap text-[#5A626A]',
         render: (row) =>
-          row.technician?.name || <span className="text-slate-400">Não atribuído</span>,
+          row.technician?.name || <span className="text-[#7C848D]">Não atribuído</span>,
       },
       {
         key: 'updatedAt',
         header: 'Atualizado em',
-        cellClassName: 'whitespace-nowrap text-xs text-slate-500',
+        cellClassName: 'whitespace-nowrap text-xs text-[#5A626A] tabular-nums',
         render: (row) => formatDateTime(row.updatedAt),
       },
     ],
@@ -219,28 +225,28 @@ export default function TicketListPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Chamados</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Acompanhe solicitações, responda chamados e gerencie atendimentos.
+          <h1 className="text-2xl font-semibold tracking-tight text-[#14171A]">Chamados</h1>
+          <p className="mt-1 text-sm text-[#5A626A]">
+            Acompanhe solicitações, filtre prioridades e gerencie atendimentos técnicos.
           </p>
         </div>
 
         <Link
           to="/tickets/new"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-[#0F5C4D] bg-[#0F5C4D] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#0B463B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5C4D] focus-visible:ring-offset-2"
         >
           <Plus className="h-4 w-4" />
-          + Novo Chamado
+          Novo Chamado
         </Link>
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-4">
+      <div className="rounded-lg border border-[#E4E5E1] bg-white p-4 shadow-xs">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
           <div className="sm:col-span-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#7C848D]" />
               <Input
                 aria-label="Buscar chamados"
                 value={searchInput}
@@ -296,7 +302,7 @@ export default function TicketListPage() {
         </div>
 
         {(isAdmin || isStaff || hasActiveFilters) && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E5E1] pt-3">
             <div className="flex flex-wrap items-center gap-4">
               {isAdmin && (
                 <div className="w-56">
@@ -314,7 +320,7 @@ export default function TicketListPage() {
               )}
 
               {isStaff && (
-                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[#14171A]">
                   <input
                     type="checkbox"
                     aria-label="Apenas não atribuídos"
@@ -323,7 +329,7 @@ export default function TicketListPage() {
                       setUnassigned(e.target.checked);
                       setPage(1);
                     }}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="h-4 w-4 rounded border-[#D5D7D2] text-[#0F5C4D] focus:ring-[#0F5C4D]"
                   />
                   Apenas não atribuídos
                 </label>
@@ -367,7 +373,7 @@ export default function TicketListPage() {
               ) : (
                 <Link
                   to="/tickets/new"
-                  className="inline-flex h-8 items-center justify-center rounded-md bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
+                  className="inline-flex h-8 items-center justify-center rounded-md bg-[#0F5C4D] px-3 text-xs font-medium text-white hover:bg-[#0B463B]"
                 >
                   Abrir primeiro chamado
                 </Link>

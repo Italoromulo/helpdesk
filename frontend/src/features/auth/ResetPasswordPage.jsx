@@ -56,7 +56,7 @@ export function ResetPasswordPage() {
       title="Redefinir senha"
       subtitle="Defina uma nova senha de acesso para sua conta."
       footer={
-        <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-700">
+        <Link to="/login" className="font-semibold text-[#0F5C4D] hover:text-[#0B463B]">
           Voltar para o login
         </Link>
       }
@@ -69,7 +69,7 @@ export function ResetPasswordPage() {
           </Alert>
           <Link
             to="/forgot-password"
-            className="inline-flex h-9 w-full items-center justify-center rounded-md bg-indigo-600 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
+            className="inline-flex h-9 w-full items-center justify-center rounded-md bg-[#0F5C4D] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#0B463B]"
           >
             Solicitar novo link
           </Link>
@@ -81,7 +81,7 @@ export function ResetPasswordPage() {
           </Alert>
           <Link
             to="/login"
-            className="inline-flex h-9 w-full items-center justify-center rounded-md bg-indigo-600 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
+            className="inline-flex h-9 w-full items-center justify-center rounded-md bg-[#0F5C4D] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#0B463B]"
           >
             Ir para o login
           </Link>

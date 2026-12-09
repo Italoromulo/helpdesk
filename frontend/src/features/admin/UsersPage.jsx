@@ -251,8 +251,8 @@ export default function UsersPage() {
         header: 'Nome',
         render: (row) => (
           <div>
-            <p className="font-medium text-slate-900">{row.name}</p>
-            <p className="text-xs text-slate-500">{row.email}</p>
+            <p className="font-medium text-[#14171A]">{row.name}</p>
+            <p className="text-xs text-[#5A626A]">{row.email}</p>
           </div>
         ),
       },
@@ -276,7 +276,7 @@ export default function UsersPage() {
         header: 'Status',
         cellClassName: 'whitespace-nowrap',
         render: (row) => (
-          <Badge variant={row.active ? 'success' : 'neutral'}>
+          <Badge dot variant={row.active ? 'success' : 'neutral'}>
             {row.active ? 'Ativo' : 'Inativo'}
           </Badge>
         ),
@@ -320,8 +320,10 @@ export default function UsersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Gestão de Usuários</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#14171A]">
+            Gestão de Usuários
+          </h1>
+          <p className="mt-1 text-sm text-[#5A626A]">
             Cadastre colaboradores, técnicos e administradores, e controle o status de acesso.
           </p>
         </div>
@@ -344,7 +346,7 @@ export default function UsersPage() {
       )}
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 rounded-lg border border-[#E4E5E1] bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative lg:col-span-2">
           <Input
             label="Buscar"
@@ -354,7 +356,7 @@ export default function UsersPage() {
             onChange={(e) => setSearchInput(e.target.value)}
             className="pl-9"
           />
-          <Search className="pointer-events-none absolute left-3 top-[34px] h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-[34px] h-4 w-4 text-[#7C848D]" />
         </div>
 
         <Select

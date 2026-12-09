@@ -96,7 +96,7 @@ export default function AuditLogsPage() {
       {
         key: 'createdAt',
         header: 'Data / Hora',
-        cellClassName: 'whitespace-nowrap text-xs text-slate-600',
+        cellClassName: 'whitespace-nowrap text-xs text-[#5A626A] tabular-nums',
         render: (row) => formatDateTime(row.createdAt),
       },
       {
@@ -145,12 +145,12 @@ export default function AuditLogsPage() {
       {
         key: 'details',
         header: 'Detalhes',
-        cellClassName: 'max-w-sm text-xs text-slate-600',
+        cellClassName: 'max-w-sm text-xs text-[#5A626A]',
         render: (row) => (
           <div className="space-y-0.5">
             <p className="break-words">{formatDetails(row.details)}</p>
             {row.ipAddress && (
-              <p className="font-mono text-[11px] text-slate-400">IP: {row.ipAddress}</p>
+              <p className="font-mono text-[11px] text-[#7C848D]">IP: {row.ipAddress}</p>
             )}
           </div>
         ),
@@ -163,8 +163,10 @@ export default function AuditLogsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Logs de Auditoria</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#14171A]">
+            Logs de Auditoria
+          </h1>
+          <p className="mt-1 text-sm text-[#5A626A]">
             Histórico de ações de autenticação, usuários, configurações e chamados.
           </p>
         </div>
@@ -182,7 +184,7 @@ export default function AuditLogsPage() {
       )}
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 rounded-lg border border-[#E4E5E1] bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-3">
         <Select
           label="Ação"
           aria-label="Filtrar por ação"

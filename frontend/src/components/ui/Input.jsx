@@ -10,7 +10,7 @@ export const Input = forwardRef(function Input(
   return (
     <div className={['flex flex-col gap-1.5', containerClassName].filter(Boolean).join(' ')}>
       {label && (
-        <label htmlFor={inputId} className="text-sm font-medium text-slate-700">
+        <label htmlFor={inputId} className="text-[13px] font-medium text-[#14171A]">
           {label}
         </label>
       )}
@@ -19,20 +19,20 @@ export const Input = forwardRef(function Input(
         id={inputId}
         aria-invalid={error ? 'true' : undefined}
         className={[
-          'h-9 w-full rounded-md border bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400',
-          'transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0',
+          'h-9 w-full rounded-md border bg-white px-3 text-sm text-[#14171A] placeholder:text-[#7C848D]',
+          'transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-0',
           error
-            ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200'
-            : 'border-slate-200 focus:border-indigo-500 focus:ring-indigo-100',
-          'disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500',
+            ? 'border-[#FDA29B] focus:border-[#B42318] focus:ring-[#B42318]/15'
+            : 'border-[#D5D7D2] hover:border-[#B8BBB4] focus:border-[#0F5C4D] focus:ring-[#0F5C4D]/15',
+          'disabled:cursor-not-allowed disabled:bg-[#F6F7F5] disabled:text-[#7C848D]',
           className,
         ]
           .filter(Boolean)
           .join(' ')}
         {...props}
       />
-      {error && <p className="text-xs text-rose-600">{error}</p>}
-      {!error && hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {error && <p className="text-xs font-medium text-[#B42318]">{error}</p>}
+      {!error && hint && <p className="text-xs text-[#5A626A]">{hint}</p>}
     </div>
   );
 });

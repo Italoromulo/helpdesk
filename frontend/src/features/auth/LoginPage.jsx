@@ -74,7 +74,7 @@ export function LoginPage() {
       footer={
         <span>
           Não tem uma conta?{' '}
-          <Link to="/register" className="font-medium text-indigo-600 hover:text-indigo-700">
+          <Link to="/register" className="font-semibold text-[#0F5C4D] hover:text-[#0B463B]">
             Criar conta
           </Link>
         </span>
@@ -105,12 +105,12 @@ export function LoginPage() {
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label htmlFor="login-password" className="text-sm font-medium text-slate-700">
+            <label htmlFor="login-password" className="text-[13px] font-medium text-[#14171A]">
               Senha
             </label>
             <Link
               to="/forgot-password"
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+              className="text-xs font-semibold text-[#0F5C4D] hover:text-[#0B463B]"
             >
               Esqueci minha senha
             </Link>

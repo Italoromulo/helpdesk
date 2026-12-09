@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { X } from 'lucide-react';
 
 const SIZE_CLASSES = {
@@ -16,6 +16,8 @@ export function Modal({
   footer,
   children,
 }) {
+  const titleId = useId();
+
   useEffect(() => {
     if (!open) return undefined;
 
@@ -33,10 +35,10 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14171A]/45 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={title ? 'modal-title' : undefined}
+      aria-labelledby={title ? titleId : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose?.();
@@ -45,25 +47,25 @@ export function Modal({
     >
       <div
         className={[
-          'w-full rounded-lg border border-slate-200 bg-white shadow-lg',
+          'w-full rounded-lg border border-[#E4E5E1] bg-white shadow-panel',
           SIZE_CLASSES[size] || SIZE_CLASSES.md,
         ].join(' ')}
       >
-        <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
+        <div className="flex items-start justify-between border-b border-[#E4E5E1] px-5 py-4">
           <div>
             {title && (
-              <h2 id="modal-title" className="text-base font-semibold text-slate-900">
+              <h2 id={titleId} className="text-base font-semibold tracking-tight text-[#14171A]">
                 {title}
               </h2>
             )}
-            {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+            {description && <p className="mt-1 text-sm text-[#5A626A]">{description}</p>}
           </div>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
               aria-label="Fechar modal"
-              className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-md p-1 text-[#7C848D] transition-colors hover:bg-[#F6F7F5] hover:text-[#14171A]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -73,7 +75,7 @@ export function Modal({
         <div className="px-5 py-4">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 rounded-b-lg">
+          <div className="flex items-center justify-end gap-2 rounded-b-lg border-t border-[#E4E5E1] bg-[#F6F7F5] px-5 py-3">
             {footer}
           </div>
         )}

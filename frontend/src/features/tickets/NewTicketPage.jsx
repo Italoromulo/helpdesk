@@ -148,21 +148,19 @@ export default function NewTicketPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <Link
-            to="/tickets"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Voltar para chamados
-          </Link>
-          <h1 className="mt-2 text-xl font-semibold text-slate-900">Novo Chamado</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Preencha os detalhes abaixo para registrar uma nova solicitação de suporte.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <div>
+        <Link
+          to="/tickets"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5A626A] transition-colors hover:text-[#14171A]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Voltar para chamados
+        </Link>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#14171A]">Novo Chamado</h1>
+        <p className="mt-1 text-sm text-[#5A626A]">
+          Descreva sua solicitação com clareza para agilizar a triagem e o atendimento técnico.
+        </p>
       </div>
 
       {submitError && (
@@ -171,11 +169,12 @@ export default function NewTicketPage() {
         </Alert>
       )}
 
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="space-y-5 rounded-lg border border-slate-200 bg-white p-6"
-      >
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-5 rounded-lg border border-[#E4E5E1] bg-white p-6 shadow-xs lg:col-span-8"
+        >
         <Input
           label="Título"
           name="title"
@@ -209,7 +208,7 @@ export default function NewTicketPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="ticket-description" className="text-sm font-medium text-slate-700">
+          <label htmlFor="ticket-description" className="text-[13px] font-medium text-[#14171A]">
             Descrição
           </label>
           <textarea
@@ -221,27 +220,27 @@ export default function NewTicketPage() {
             placeholder="Descreva o ocorrido, mensagens de erro e passos para reproduzir..."
             aria-invalid={fieldErrors.description ? 'true' : undefined}
             className={[
-              'w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400',
+              'w-full rounded-md border bg-white px-3 py-2 text-sm text-[#14171A] placeholder:text-[#7C848D]',
               'transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0',
               fieldErrors.description
-                ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200'
-                : 'border-slate-200 focus:border-indigo-500 focus:ring-indigo-100',
+                ? 'border-[#FDA29B] focus:border-[#B42318] focus:ring-[#B42318]/15'
+                : 'border-[#D5D7D2] hover:border-[#B8BBB4] focus:border-[#0F5C4D] focus:ring-[#0F5C4D]/15',
             ].join(' ')}
           />
           {fieldErrors.description && (
-            <p className="text-xs text-rose-600">{fieldErrors.description}</p>
+            <p className="text-xs font-medium text-[#B42318]">{fieldErrors.description}</p>
           )}
         </div>
 
-        <div className="space-y-2 border-t border-slate-100 pt-4">
+        <div className="space-y-2 border-t border-[#E4E5E1] pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-medium text-slate-700">Anexos (opcional)</p>
-              <p className="text-xs text-slate-500">
+              <p className="text-[13px] font-medium text-[#14171A]">Anexos (opcional)</p>
+              <p className="text-xs text-[#5A626A]">
                 Até {MAX_ATTACHMENT_FILES} arquivos de até 5 MB cada (PNG, JPG, WEBP, PDF, TXT, LOG, CSV, DOCX, XLSX).
               </p>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#D5D7D2] bg-white px-3 py-1.5 text-xs font-medium text-[#14171A] shadow-xs transition-colors hover:bg-[#F6F7F5]">
               <Upload className="h-3.5 w-3.5" />
               Selecionar arquivos
               <input
@@ -261,16 +260,16 @@ export default function NewTicketPage() {
           )}
 
           {files.length > 0 && (
-            <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-slate-50/50">
+            <ul className="divide-y divide-[#E4E5E1] rounded-md border border-[#E4E5E1] bg-[#F6F7F5]/60">
               {files.map((file, index) => (
                 <li
                   key={`${file.name}-${file.size}-${index}`}
                   className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <Paperclip className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="truncate font-medium text-slate-700">{file.name}</span>
-                    <span className="shrink-0 text-xs text-slate-500">
+                    <Paperclip className="h-4 w-4 shrink-0 text-[#7C848D]" />
+                    <span className="truncate font-medium text-[#14171A]">{file.name}</span>
+                    <span className="shrink-0 text-xs text-[#5A626A] tabular-nums">
                       ({formatFileSize(file.size)})
                     </span>
                   </div>
@@ -278,7 +277,7 @@ export default function NewTicketPage() {
                     type="button"
                     onClick={() => handleRemoveFile(index)}
                     aria-label={`Remover ${file.name}`}
-                    className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-rose-600"
+                    className="rounded p-1 text-[#7C848D] transition-colors hover:bg-[#E4E5E1]/60 hover:text-[#B42318]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -288,10 +287,10 @@ export default function NewTicketPage() {
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+        <div className="flex items-center justify-end gap-3 border-t border-[#E4E5E1] pt-4">
           <Link
             to="/tickets"
-            className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-[#D5D7D2] bg-white px-4 text-sm font-medium text-[#14171A] shadow-xs transition-colors hover:bg-[#F6F7F5]"
           >
             Cancelar
           </Link>
@@ -300,6 +299,24 @@ export default function NewTicketPage() {
           </Button>
         </div>
       </form>
+
+      <aside className="space-y-4 lg:col-span-4">
+        <div className="rounded-lg border border-[#E4E5E1] bg-white p-5 shadow-xs">
+          <h2 className="text-sm font-semibold text-[#14171A]">Guia rápido de abertura</h2>
+          <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#5A626A]">
+            <li>
+              <span className="font-semibold text-[#14171A]">Título objetivo:</span> informe o sistema ou equipamento afetado e o sintoma principal.
+            </li>
+            <li>
+              <span className="font-semibold text-[#14171A]">Prioridade adequada:</span> reserve <span className="font-medium text-[#B42318]">Crítica</span> para paradas totais de operação.
+            </li>
+            <li>
+              <span className="font-semibold text-[#14171A]">Evidências:</span> anexe capturas de tela ou logs de erro para acelerar o diagnóstico.
+            </li>
+          </ul>
+        </div>
+      </aside>
+      </div>
     </div>
   );
 }

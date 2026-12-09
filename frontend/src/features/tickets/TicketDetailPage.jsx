@@ -243,7 +243,7 @@ export default function TicketDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/tickets"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5A626A] transition-colors hover:text-[#14171A]"
         >
           <ArrowLeft className="h-4 w-4" />
           Voltar para chamados
@@ -265,29 +265,31 @@ export default function TicketDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Main Column */}
         <div className="space-y-5 lg:col-span-2">
-          <div className="rounded-lg border border-slate-200 bg-white p-6">
+          <div className="rounded-lg border border-[#E4E5E1] bg-white p-6 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <span className="font-mono text-xs font-medium text-slate-500">
+                <span className="inline-block rounded border border-[#E4E5E1] bg-[#F6F7F5] px-2 py-0.5 font-mono text-xs font-semibold text-[#14171A]">
                   {ticket.protocol}
                 </span>
-                <h1 className="mt-1 text-xl font-semibold text-slate-900">{ticket.title}</h1>
+                <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#14171A]">
+                  {ticket.title}
+                </h1>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant={STATUS_VARIANTS[ticket.status] || 'default'}>
+                <Badge dot variant={STATUS_VARIANTS[ticket.status] || 'default'}>
                   {STATUS_LABELS[ticket.status] || ticket.status}
                 </Badge>
-                <Badge variant={PRIORITY_VARIANTS[ticket.priority] || 'default'}>
+                <Badge dot variant={PRIORITY_VARIANTS[ticket.priority] || 'default'}>
                   {PRIORITY_LABELS[ticket.priority] || ticket.priority}
                 </Badge>
               </div>
             </div>
 
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="mt-4 border-t border-[#E4E5E1] pt-4">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#7C848D]">
                 Descrição
               </h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#14171A]">
                 {ticket.description}
               </p>
             </div>
@@ -301,14 +303,14 @@ export default function TicketDetailPage() {
           />
 
           {/* Comments & Internal Notes */}
-          <div className="rounded-lg border border-slate-200 bg-white p-5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <MessageSquare className="h-4 w-4 text-slate-400" />
+          <div className="rounded-lg border border-[#E4E5E1] bg-white p-5 shadow-xs">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-[#14171A]">
+              <MessageSquare className="h-4 w-4 text-[#7C848D]" />
               Comentários ({comments.length})
             </h2>
 
             {comments.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="mt-3 text-sm text-[#5A626A]">
                 Nenhum comentário registrado neste chamado.
               </p>
             ) : (
@@ -319,17 +321,17 @@ export default function TicketDetailPage() {
                     className={[
                       'rounded-md border p-3.5',
                       comment.isInternal
-                        ? 'border-amber-200 bg-amber-50/70'
-                        : 'border-slate-200 bg-slate-50/50',
+                        ? 'border-[#FEDF89] border-l-2 border-l-[#F79009] bg-[#FFFAEB]/75'
+                        : 'border-[#E4E5E1] bg-[#F6F7F5]/60',
                     ].join(' ')}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
+                        <span className="text-sm font-semibold text-[#14171A]">
                           {comment.author?.name || 'Usuário'}
                         </span>
                         {comment.author?.role && (
-                          <span className="text-xs text-slate-500">
+                          <span className="text-xs text-[#5A626A]">
                             ({ROLE_LABELS[comment.author.role] || comment.author.role})
                           </span>
                         )}
@@ -340,11 +342,11 @@ export default function TicketDetailPage() {
                           </Badge>
                         )}
                       </div>
-                      <time className="text-xs text-slate-400">
+                      <time className="text-xs text-[#7C848D] tabular-nums">
                         {formatDateTime(comment.createdAt)}
                       </time>
                     </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#14171A]">
                       {comment.content}
                     </p>
                   </div>
@@ -352,13 +354,13 @@ export default function TicketDetailPage() {
               </div>
             )}
 
-            <div className="mt-5 border-t border-slate-100 pt-4">
+            <div className="mt-5 border-t border-[#E4E5E1] pt-4">
               {canInteract ? (
                 <form onSubmit={handleSubmitComment} className="space-y-3">
                   <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="comment-content"
-                      className="text-sm font-medium text-slate-700"
+                      className="text-[13px] font-medium text-[#14171A]"
                     >
                       Adicionar comentário
                     </label>
@@ -372,7 +374,7 @@ export default function TicketDetailPage() {
                           ? 'Escreva uma nota interna visível apenas para técnicos e administradores...'
                           : 'Escreva uma resposta ou atualização...'
                       }
-                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                      className="w-full rounded-md border border-[#D5D7D2] bg-white px-3 py-2 text-sm text-[#14171A] placeholder:text-[#7C848D] transition-colors hover:border-[#B8BBB4] focus:border-[#0F5C4D] focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/15"
                     />
                   </div>
 
@@ -417,7 +419,7 @@ export default function TicketDetailPage() {
 
         {/* Right Metadata & Actions Sidebar */}
         <div className="space-y-5">
-          <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+          <div className="rounded-lg border border-[#E4E5E1] bg-white p-5 space-y-4 shadow-xs">
             <h2 className="text-sm font-semibold text-slate-900">Detalhes</h2>
 
             <dl className="space-y-3 text-sm">

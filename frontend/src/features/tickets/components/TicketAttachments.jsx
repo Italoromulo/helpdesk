@@ -59,15 +59,15 @@ export function TicketAttachments({ ticketId, attachments = [], canUpload = fals
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5">
+    <div className="rounded-lg border border-[#E4E5E1] bg-white p-5 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Paperclip className="h-4 w-4 text-slate-400" />
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-[#14171A]">
+            <Paperclip className="h-4 w-4 text-[#7C848D]" />
             Anexos ({attachments.length})
           </h2>
           {canUpload && (
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-[#5A626A]">
               Até {MAX_ATTACHMENT_FILES} arquivos por envio, máximo 5 MB cada.
             </p>
           )}
@@ -76,7 +76,7 @@ export function TicketAttachments({ ticketId, attachments = [], canUpload = fals
         {canUpload && (
           <label
             className={[
-              'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50',
+              'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[#D5D7D2] bg-white px-3 text-xs font-medium text-[#14171A] shadow-xs transition-colors hover:bg-[#F6F7F5]',
               uploading ? 'pointer-events-none opacity-50' : '',
             ]
               .filter(Boolean)
@@ -103,17 +103,17 @@ export function TicketAttachments({ ticketId, attachments = [], canUpload = fals
       )}
 
       {attachments.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-500">Nenhum anexo enviado até o momento.</p>
+        <p className="mt-3 text-sm text-[#5A626A]">Nenhum anexo enviado até o momento.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-slate-100 rounded-md border border-slate-200">
+        <ul className="mt-3 divide-y divide-[#E4E5E1] rounded-md border border-[#E4E5E1]">
           {attachments.map((att) => (
             <li
               key={att.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-colors hover:bg-[#F6F7F5]/60"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-slate-800">{att.originalName}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="truncate font-medium text-[#14171A]">{att.originalName}</p>
+                <p className="mt-0.5 text-xs text-[#5A626A] tabular-nums">
                   {formatFileSize(att.sizeBytes)}
                   {att.uploadedBy?.name ? ` • Enviado por ${att.uploadedBy.name}` : ''}
                   {att.createdAt ? ` • ${formatDateTime(att.createdAt)}` : ''}

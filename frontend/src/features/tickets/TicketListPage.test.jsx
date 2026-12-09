@@ -118,7 +118,7 @@ describe('TicketListPage', () => {
 
     expect(screen.getByText(/20 registros/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /próxima/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /\+ novo chamado/i })).toHaveAttribute('href', '/tickets/new');
+    expect(screen.getByRole('link', { name: /novo chamado/i })).toHaveAttribute('href', '/tickets/new');
   });
 
   it('triggers GET /tickets with updated query params on debounced search and status filter change', async () => {

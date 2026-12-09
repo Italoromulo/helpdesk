@@ -178,13 +178,13 @@ export default function CategoriesDepartmentsPage() {
       {
         key: 'name',
         header: 'Nome',
-        cellClassName: 'font-medium text-slate-900',
+        cellClassName: 'font-medium text-[#14171A]',
         render: (row) => row.name,
       },
       {
         key: 'description',
         header: 'Descrição',
-        cellClassName: 'max-w-md text-slate-600',
+        cellClassName: 'max-w-md text-[#5A626A]',
         render: (row) => row.description || '—',
       },
       {
@@ -192,7 +192,7 @@ export default function CategoriesDepartmentsPage() {
         header: 'Status',
         cellClassName: 'whitespace-nowrap',
         render: (row) => (
-          <Badge variant={row.active ? 'success' : 'neutral'}>
+          <Badge dot variant={row.active ? 'success' : 'neutral'}>
             {row.active ? 'Ativo' : 'Inativo'}
           </Badge>
         ),
@@ -230,10 +230,10 @@ export default function CategoriesDepartmentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#14171A]">
             Categorias e Departamentos
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#5A626A]">
             Gerencie as categorias de chamados e os departamentos organizacionais.
           </p>
         </div>
@@ -245,8 +245,12 @@ export default function CategoriesDepartmentsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-slate-200">
-        <nav className="-mb-px flex gap-6" aria-label="Configurações administrativas">
+      <div className="border-b border-[#E4E5E1]">
+        <nav
+          role="tablist"
+          className="-mb-px flex gap-6"
+          aria-label="Configurações administrativas"
+        >
           {Object.values(RESOURCE_CONFIG).map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
@@ -265,16 +269,18 @@ export default function CategoriesDepartmentsPage() {
                 className={[
                   'inline-flex items-center gap-2 border-b-2 px-1 py-3 text-sm font-medium transition-colors',
                   isActive
-                    ? 'border-indigo-600 text-indigo-600'
-                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
+                    ? 'border-[#0F5C4D] text-[#0B463B]'
+                    : 'border-transparent text-[#5A626A] hover:border-[#D5D7D2] hover:text-[#14171A]',
                 ].join(' ')}
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.tabLabel}</span>
                 <span
                   className={[
-                    'rounded-full px-2 py-0.5 text-xs',
-                    isActive ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600',
+                    'rounded-full px-2 py-0.5 text-xs tabular-nums',
+                    isActive
+                      ? 'bg-[#EBF5F2] text-[#0B463B]'
+                      : 'bg-[#F2F4F7] text-[#475467]',
                   ].join(' ')}
                 >
                   {count}
@@ -336,7 +342,7 @@ export default function CategoriesDepartmentsPage() {
           />
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="entity-description" className="text-sm font-medium text-slate-700">
+            <label htmlFor="entity-description" className="text-[13px] font-medium text-[#14171A]">
               Descrição
             </label>
             <textarea
@@ -346,11 +352,11 @@ export default function CategoriesDepartmentsPage() {
               placeholder="Descrição opcional..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-md border border-[#D5D7D2] bg-white px-3 py-2 text-sm text-[#14171A] placeholder:text-[#7C848D] transition-colors hover:border-[#B8BBB4] focus:border-[#0F5C4D] focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/15"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
+          <div className="flex items-center justify-end gap-2 border-t border-[#E4E5E1] pt-4">
             <Button variant="secondary" onClick={closeModal} disabled={submitting}>
               Cancelar
             </Button>
