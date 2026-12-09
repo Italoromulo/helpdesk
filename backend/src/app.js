@@ -1,5 +1,6 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import { errorHandler } from './middlewares/errorHandler.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -17,6 +18,8 @@ export function createApp() {
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use(errorHandler);
 
   return app;
 }
