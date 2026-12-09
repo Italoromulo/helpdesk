@@ -458,6 +458,7 @@ describe('Admin Entities Integration Tests (/api/users, /api/departments, /api/c
         return ticket;
       };
 
+      const openTicket = await makeTicket('OPEN');
       const inProgressTicket = await makeTicket('IN_PROGRESS');
       const waitingUserTicket = await makeTicket('WAITING_USER');
       const resolvedTicket = await makeTicket('RESOLVED');
@@ -491,7 +492,13 @@ describe('Admin Entities Integration Tests (/api/users, /api/departments, /api/c
       expect(techsRes.status).toBe(200);
       expect(techsRes.body.data.some((t) => t.id === targetTech.user.id)).toBe(false);
 
-      // 3. IN_PROGRESS & WAITING_USER tickets moved back to OPEN & unassigned
+      // 3. Pre-assigned OPEN, IN_PROGRESS & WAITING_USER tickets moved to OPEN & unassigned
+      const updatedOpen = await prisma.ticket.findUnique({
+        where: { id: openTicket.id },
+      });
+      expect(updatedOpen.status).toBe('OPEN');
+      expect(updatedOpen.technicianId).toBeNull();
+
       const updatedInProgress = await prisma.ticket.findUnique({
         where: { id: inProgressTicket.id },
       });
@@ -504,7 +511,15 @@ describe('Admin Entities Integration Tests (/api/users, /api/departments, /api/c
       expect(updatedWaitingUser.status).toBe('OPEN');
       expect(updatedWaitingUser.technicianId).toBeNull();
 
-      // 4. TicketHistory has UNASSIGNED and STATUS_CHANGED for both active tickets
+      // 4. TicketHistory has UNASSIGNED (and STATUS_CHANGED only when status changed)
+      const openHistories = await prisma.ticketHistory.findMany({
+        where: { ticketId: openTicket.id },
+      });
+      expect(openHistories.map((h) => h.action)).toEqual(['UNASSIGNED']);
+      expect(openHistories[0].actorId).toBe(adminSession.user.id);
+      expect(openHistories[0].oldValue).toBe(targetTech.user.id);
+      expect(openHistories[0].newValue).toBeNull();
+
       for (const ticketId of [inProgressTicket.id, waitingUserTicket.id]) {
         const histories = await prisma.ticketHistory.findMany({
           where: { ticketId },

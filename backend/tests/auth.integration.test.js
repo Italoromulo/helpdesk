@@ -180,6 +180,52 @@ describe('Auth integration tests (/api/auth)', () => {
     expect(reuseAudit).not.toBeNull();
   });
 
+  it('POST /api/auth/refresh handles concurrent Promise.all requests atomically: only one succeeds (200) and duplicate triggers 401 + revokes all user tokens', async () => {
+    const email = makeEmail('concurrent-refresh');
+    const password = 'RefreshPass123!';
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const user = await prisma.user.create({
+      data: {
+        name: 'Concurrent Refresh User',
+        email,
+        passwordHash,
+        role: 'EMPLOYEE',
+        active: true,
+      },
+    });
+    createdUserIds.push(user.id);
+
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ email, password });
+
+    expect(loginRes.status).toBe(200);
+    const refreshCookie = loginRes.headers['set-cookie'].find((c) => c.startsWith('refreshToken='));
+    expect(refreshCookie).toBeDefined();
+
+    const [resA, resB] = await Promise.all([
+      request(app).post('/api/auth/refresh').set('Cookie', refreshCookie),
+      request(app).post('/api/auth/refresh').set('Cookie', refreshCookie),
+    ]);
+
+    const statuses = [resA.status, resB.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 401]);
+
+    const failedRes = resA.status === 401 ? resA : resB;
+    expect(failedRes.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+
+    const activeTokens = await prisma.refreshToken.count({
+      where: { userId: user.id, revokedAt: null },
+    });
+    expect(activeTokens).toBe(0);
+
+    const reuseAudit = await prisma.auditLog.findFirst({
+      where: { actorId: user.id, action: 'AUTH_REFRESH_REUSE_DETECTED' },
+    });
+    expect(reuseAudit).not.toBeNull();
+  });
+
   it('POST /api/auth/forgot-password returns 200 for existing and non-existing email; POST /api/auth/reset-password updates password and revokes active refresh tokens', async () => {
     const email = makeEmail('reset');
     const oldPassword = 'OldPassword123!';

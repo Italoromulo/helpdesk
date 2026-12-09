@@ -11,10 +11,11 @@ function getRequestMeta(req) {
 }
 
 function getBaseCookieOptions() {
+  const isProduction = env.NODE_ENV === 'production';
   return {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
+    sameSite: isProduction ? 'none' : 'lax',
+    secure: isProduction,
     path: '/api/auth',
   };
 }

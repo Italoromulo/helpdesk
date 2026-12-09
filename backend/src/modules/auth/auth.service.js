@@ -242,12 +242,35 @@ export const authService = {
 
     const newRawRefreshToken = crypto.randomBytes(48).toString('hex');
     const accessToken = signAccessToken(stored.user);
+    const now = new Date();
 
-    await prisma.$transaction(async (tx) => {
-      await tx.refreshToken.update({
-        where: { id: stored.id },
-        data: { revokedAt: new Date() },
+    const rotated = await prisma.$transaction(async (tx) => {
+      const consumed = await tx.refreshToken.updateMany({
+        where: { id: stored.id, revokedAt: null },
+        data: { revokedAt: now },
       });
+
+      if (consumed.count === 0) {
+        await tx.refreshToken.updateMany({
+          where: { userId: stored.userId, revokedAt: null },
+          data: { revokedAt: now },
+        });
+
+        await auditService.log(
+          {
+            actorId: stored.userId,
+            action: 'AUTH_REFRESH_REUSE_DETECTED',
+            entityType: 'RefreshToken',
+            entityId: stored.id,
+            ipAddress: meta.ipAddress,
+            userAgent: meta.userAgent,
+            details: { userId: stored.userId },
+          },
+          tx
+        );
+
+        return false;
+      }
 
       await tx.refreshToken.create({
         data: {
@@ -256,7 +279,13 @@ export const authService = {
           expiresAt: getRefreshTokenExpiresAt(),
         },
       });
+
+      return true;
     });
+
+    if (!rotated) {
+      throw new AppError('Refresh token reuse detected', 401, 'REFRESH_TOKEN_REUSED');
+    }
 
     return {
       accessToken,

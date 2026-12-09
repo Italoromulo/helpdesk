@@ -599,4 +599,81 @@ describe('Tickets Integration Tests (/api/tickets)', () => {
     });
     expect(history.map((h) => h.action)).toEqual(['CREATED', 'ASSIGNED', 'STATUS_CHANGED']);
   });
+
+  it('TECHNICIAN requester can view, comment publicly on, and close their own ticket claimed by another technician without seeing internal notes', async () => {
+    // 1. tech1 creates a ticket as requester
+    const createRes = await request(app)
+      .post('/api/tickets')
+      .set('Authorization', `Bearer ${tech1.accessToken}`)
+      .send({
+        title: 'Tech1 own request',
+        description: 'Need help from another tech',
+        categoryId: activeCategory.id,
+      });
+    expect(createRes.status).toBe(201);
+    const ticket = createRes.body.ticket;
+    createdTicketIds.push(ticket.id);
+
+    // 2. tech2 claims the ticket
+    const claimRes = await request(app)
+      .post(`/api/tickets/${ticket.id}/claim`)
+      .set('Authorization', `Bearer ${tech2.accessToken}`);
+    expect(claimRes.status).toBe(200);
+    expect(claimRes.body.ticket.technicianId).toBe(tech2.user.id);
+
+    // 3. tech2 posts an internal note and a public comment
+    const internalRes = await request(app)
+      .post(`/api/tickets/${ticket.id}/comments`)
+      .set('Authorization', `Bearer ${tech2.accessToken}`)
+      .send({ content: 'Secret tech2 internal note', isInternal: true });
+    expect(internalRes.status).toBe(201);
+
+    const publicRes = await request(app)
+      .post(`/api/tickets/${ticket.id}/comments`)
+      .set('Authorization', `Bearer ${tech2.accessToken}`)
+      .send({ content: 'Public update for requester', isInternal: false });
+    expect(publicRes.status).toBe(201);
+
+    // 4. tech1 still sees the ticket in list and detail, without internal notes
+    const listRes = await request(app)
+      .get(`/api/tickets?search=${encodeURIComponent(ticket.protocol)}`)
+      .set('Authorization', `Bearer ${tech1.accessToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.data.some((t) => t.id === ticket.id)).toBe(true);
+
+    const detailRes = await request(app)
+      .get(`/api/tickets/${ticket.id}`)
+      .set('Authorization', `Bearer ${tech1.accessToken}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.ticket.comments.map((c) => c.content)).toEqual([
+      'Public update for requester',
+    ]);
+
+    // 5. tech1 can post a public comment, but cannot post an internal note
+    const tech1InternalRes = await request(app)
+      .post(`/api/tickets/${ticket.id}/comments`)
+      .set('Authorization', `Bearer ${tech1.accessToken}`)
+      .send({ content: 'Should fail', isInternal: true });
+    expect(tech1InternalRes.status).toBe(403);
+
+    const tech1PublicRes = await request(app)
+      .post(`/api/tickets/${ticket.id}/comments`)
+      .set('Authorization', `Bearer ${tech1.accessToken}`)
+      .send({ content: 'Requester reply', isInternal: false });
+    expect(tech1PublicRes.status).toBe(201);
+
+    // 6. tech2 resolves the ticket, then tech1 closes it
+    const resolveRes = await request(app)
+      .patch(`/api/tickets/${ticket.id}/status`)
+      .set('Authorization', `Bearer ${tech2.accessToken}`)
+      .send({ status: 'RESOLVED' });
+    expect(resolveRes.status).toBe(200);
+
+    const closeRes = await request(app)
+      .patch(`/api/tickets/${ticket.id}/status`)
+      .set('Authorization', `Bearer ${tech1.accessToken}`)
+      .send({ status: 'CLOSED' });
+    expect(closeRes.status).toBe(200);
+    expect(closeRes.body.ticket.status).toBe('CLOSED');
+  });
 });

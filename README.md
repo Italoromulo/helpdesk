@@ -162,7 +162,7 @@ npm --prefix frontend run build
 4. Set environment variable:
    - `VITE_API_URL=https://api.your-domain.com/api`
 
-> **Cookie note:** The backend sets the `refreshToken` cookie with `SameSite=Lax` and `Secure=true` in `production`. Deploy the frontend and API under the same parent site (for example, `app.example.com` and `api.example.com`) over HTTPS so browsers send the `HttpOnly` refresh cookie across requests.
+> **Cookie note:** The backend sets the `refreshToken` cookie with `SameSite=None; Secure` in `production` (supporting cross-site deployments such as Vercel + Railway/Render over HTTPS) and `SameSite=Lax` in development.
 
 ### Backend & PostgreSQL (Railway / Render / VPS)
 

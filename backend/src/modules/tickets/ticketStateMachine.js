@@ -16,6 +16,7 @@ export function canAccessTicket(ticket, user) {
       return ticket.requesterId === user.id;
     case 'TECHNICIAN':
       return (
+        ticket.requesterId === user.id ||
         ticket.technicianId === user.id ||
         (ticket.status === 'OPEN' && ticket.technicianId === null)
       );
@@ -43,7 +44,10 @@ const TRANSITION_RULES = {
   },
 
   'OPEN->CANCELLED': (user, ticket) => {
-    if (user.role === 'ADMIN' || (user.role === 'EMPLOYEE' && isOwner(user, ticket))) {
+    if (
+      user.role === 'ADMIN' ||
+      ((user.role === 'EMPLOYEE' || user.role === 'TECHNICIAN') && isOwner(user, ticket))
+    ) {
       return { valid: true };
     }
     return { valid: false, reason: 'Only the ticket requester or an admin can cancel an open ticket' };
@@ -78,14 +82,20 @@ const TRANSITION_RULES = {
   },
 
   'RESOLVED->CLOSED': (user, ticket) => {
-    if (user.role === 'ADMIN' || (user.role === 'EMPLOYEE' && isOwner(user, ticket))) {
+    if (
+      user.role === 'ADMIN' ||
+      ((user.role === 'EMPLOYEE' || user.role === 'TECHNICIAN') && isOwner(user, ticket))
+    ) {
       return { valid: true };
     }
     return { valid: false, reason: 'Only the ticket requester or an admin can close a resolved ticket' };
   },
 
   'RESOLVED->IN_PROGRESS': (user, ticket) => {
-    if (user.role === 'ADMIN' || (user.role === 'EMPLOYEE' && isOwner(user, ticket))) {
+    if (
+      user.role === 'ADMIN' ||
+      ((user.role === 'EMPLOYEE' || user.role === 'TECHNICIAN') && isOwner(user, ticket))
+    ) {
       return { valid: true };
     }
     return { valid: false, reason: 'Only the ticket requester or an admin can reopen a resolved ticket' };

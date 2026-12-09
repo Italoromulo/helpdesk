@@ -235,7 +235,7 @@ export const usersService = {
   /**
    * Activate or deactivate a user inside a transaction.
    * Deactivation revokes active refresh tokens and, for TECHNICIANs,
-   * atomically unassigns IN_PROGRESS / WAITING_USER tickets back to OPEN with TicketHistory entries.
+   * atomically unassigns OPEN / IN_PROGRESS / WAITING_USER tickets back to OPEN with TicketHistory entries.
    */
   async setStatus(id, active, actorId, meta = {}) {
     const existing = await prisma.user.findUnique({
@@ -268,7 +268,7 @@ export const usersService = {
           const affectedTickets = await tx.ticket.findMany({
             where: {
               technicianId: id,
-              status: { in: ['IN_PROGRESS', 'WAITING_USER'] },
+              status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_USER'] },
             },
             select: {
               id: true,
@@ -289,26 +289,33 @@ export const usersService = {
               },
             });
 
-            const historyEntries = affectedTickets.flatMap((ticket) => [
-              {
-                ticketId: ticket.id,
-                actorId,
-                action: 'UNASSIGNED',
-                field: 'technicianId',
-                oldValue: id,
-                newValue: null,
-                metadata: { reason: 'TECHNICIAN_DEACTIVATED' },
-              },
-              {
-                ticketId: ticket.id,
-                actorId,
-                action: 'STATUS_CHANGED',
-                field: 'status',
-                oldValue: ticket.status,
-                newValue: 'OPEN',
-                metadata: { reason: 'TECHNICIAN_DEACTIVATED' },
-              },
-            ]);
+            const historyEntries = affectedTickets.flatMap((ticket) => {
+              const entries = [
+                {
+                  ticketId: ticket.id,
+                  actorId,
+                  action: 'UNASSIGNED',
+                  field: 'technicianId',
+                  oldValue: id,
+                  newValue: null,
+                  metadata: { reason: 'TECHNICIAN_DEACTIVATED' },
+                },
+              ];
+
+              if (ticket.status !== 'OPEN') {
+                entries.push({
+                  ticketId: ticket.id,
+                  actorId,
+                  action: 'STATUS_CHANGED',
+                  field: 'status',
+                  oldValue: ticket.status,
+                  newValue: 'OPEN',
+                  metadata: { reason: 'TECHNICIAN_DEACTIVATED' },
+                });
+              }
+
+              return entries;
+            });
 
             await tx.ticketHistory.createMany({
               data: historyEntries,

@@ -52,6 +52,7 @@ export const ticketsService = {
     } else if (user.role === 'TECHNICIAN') {
       conditions.push({
         OR: [
+          { requesterId: user.id },
           { technicianId: user.id },
           { status: 'OPEN', technicianId: null },
         ],
@@ -220,6 +221,13 @@ export const ticketsService = {
 
     if (!canAccessTicket(ticket, user)) {
       throw new AppError('Access denied', 403, 'FORBIDDEN');
+    }
+
+    if (
+      user.role === 'EMPLOYEE' ||
+      (user.role === 'TECHNICIAN' && ticket.technicianId !== user.id)
+    ) {
+      ticket.comments = ticket.comments.filter((comment) => !comment.isInternal);
     }
 
     return ticket;

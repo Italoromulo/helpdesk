@@ -4,7 +4,7 @@ import { USER_PUBLIC_SELECT } from '../tickets/tickets.service.js';
 
 /**
  * Verify whether the user is allowed to post a comment/attachment on a ticket.
- * Unlike viewing, TECHNICIAN must be assigned to the ticket (cannot interact with unassigned OPEN tickets).
+ * TECHNICIANs can interact with tickets assigned to them or tickets they created as requester.
  * @param {{ requesterId: string, technicianId: string | null }} ticket
  * @param {{ id: string, role: string }} user
  * @returns {boolean}
@@ -20,7 +20,7 @@ export function canInteractWithTicket(ticket, user) {
     case 'EMPLOYEE':
       return ticket.requesterId === user.id;
     case 'TECHNICIAN':
-      return ticket.technicianId === user.id;
+      return ticket.technicianId === user.id || ticket.requesterId === user.id;
     default:
       return false;
   }
@@ -59,8 +59,18 @@ export const commentsService = {
       );
     }
 
-    if (user.role === 'EMPLOYEE' && isInternal) {
-      throw new AppError('Employees cannot post internal notes', 403, 'FORBIDDEN');
+    if (
+      isInternal &&
+      (user.role === 'EMPLOYEE' ||
+        (user.role === 'TECHNICIAN' && ticket.technicianId !== user.id))
+    ) {
+      throw new AppError(
+        user.role === 'EMPLOYEE'
+          ? 'Employees cannot post internal notes'
+          : 'Technician must be assigned to this ticket to post internal notes',
+        403,
+        'FORBIDDEN'
+      );
     }
 
     if (ticket.status === 'CLOSED' || ticket.status === 'CANCELLED') {
@@ -72,7 +82,12 @@ export const commentsService = {
     }
 
     const shouldResumeFromWaiting =
-      user.role === 'EMPLOYEE' && !isInternal && ticket.status === 'WAITING_USER';
+      !isInternal &&
+      ticket.status === 'WAITING_USER' &&
+      (user.role === 'EMPLOYEE' ||
+        (user.role === 'TECHNICIAN' &&
+          ticket.requesterId === user.id &&
+          ticket.technicianId !== user.id));
 
     return prisma.$transaction(async (tx) => {
       const comment = await tx.ticketComment.create({

@@ -15,7 +15,7 @@ SupportDesk uses a dual-token architecture:
 1. **Access Token (JWT):** Returned in the JSON response body of `POST /api/auth/login` and `POST /api/auth/refresh` (`{ accessToken, user }`). Kept in memory on the frontend and sent in the `Authorization: Bearer <token>` header. Default lifetime: `15m` (`JWT_ACCESS_EXPIRES_IN`).
 2. **Refresh Token (`HttpOnly` Cookie):** Set by `POST /api/auth/login` and rotated by `POST /api/auth/refresh` under the cookie name `refreshToken` with:
    - `httpOnly: true`
-   - `sameSite: 'lax'`
+   - `sameSite: 'none'` when `NODE_ENV === 'production'` (supporting cross-site Vercel + Railway/Render deployments), `'lax'` in development
    - `secure: true` when `NODE_ENV === 'production'`
    - `path: '/api/auth'`
    - Default lifetime: `7` days (`REFRESH_TOKEN_EXPIRES_DAYS`)
