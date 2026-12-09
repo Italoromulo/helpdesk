@@ -1,0 +1,607 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { ArrowLeft, Lock, MessageSquare, Send, UserCheck } from 'lucide-react';
+import { apiClient } from '../../api/client.js';
+import { useAuth } from '../../contexts/AuthContext.jsx';
+import { Alert } from '../../components/ui/Alert.jsx';
+import { Badge } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
+import { Select } from '../../components/ui/Select.jsx';
+import {
+  PRIORITY_LABELS,
+  PRIORITY_VARIANTS,
+  ROLE_LABELS,
+  STATUS_LABELS,
+  STATUS_VARIANTS,
+} from '../../utils/labels.js';
+import { TicketAttachments } from './components/TicketAttachments.jsx';
+import { TicketTimeline } from './components/TicketTimeline.jsx';
+import { formatDateTime, PRIORITY_OPTIONS } from './ticketUtils.js';
+
+function getAllowedStatusTransitions(ticket, user) {
+  if (!ticket || !user) return [];
+  const { status, technicianId, requesterId } = ticket;
+  const isAdmin = user.role === 'ADMIN';
+  const isAssignedTech = user.role === 'TECHNICIAN' && technicianId === user.id;
+  const isOwner = user.role === 'EMPLOYEE' && requesterId === user.id;
+
+  const transitions = [];
+
+  if (status === 'OPEN') {
+    if ((isAdmin && technicianId) || isAssignedTech) {
+      transitions.push('IN_PROGRESS');
+    }
+    if (isAdmin || isOwner) {
+      transitions.push('CANCELLED');
+    }
+  } else if (status === 'IN_PROGRESS') {
+    if (isAdmin || isAssignedTech) {
+      transitions.push('WAITING_USER', 'RESOLVED');
+    }
+  } else if (status === 'WAITING_USER') {
+    if (isAdmin || isAssignedTech) {
+      transitions.push('IN_PROGRESS', 'RESOLVED');
+    }
+  } else if (status === 'RESOLVED') {
+    if (isAdmin || isOwner) {
+      transitions.push('CLOSED', 'IN_PROGRESS');
+    }
+  } else if (status === 'CLOSED') {
+    if (isAdmin) {
+      transitions.push('IN_PROGRESS');
+    }
+  }
+
+  return transitions;
+}
+
+export default function TicketDetailPage() {
+  const { id } = useParams();
+  const location = useLocation();
+  const { user } = useAuth();
+
+  const [ticket, setTicket] = useState(null);
+  const [technicians, setTechnicians] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [warning, setWarning] = useState(location.state?.attachmentWarning || '');
+
+  const [commentContent, setCommentContent] = useState('');
+  const [isInternal, setIsInternal] = useState(false);
+  const [submittingComment, setSubmittingComment] = useState(false);
+
+  const [actionLoading, setActionLoading] = useState('');
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+
+  const isAdmin = user?.role === 'ADMIN';
+  const isStaff = user?.role === 'ADMIN' || user?.role === 'TECHNICIAN';
+
+  const loadTicket = useCallback(async () => {
+    setError('');
+    try {
+      const res = await apiClient.get(`/tickets/${id}`);
+      setTicket(res?.ticket || null);
+    } catch (err) {
+      setError(err?.message || 'Não foi possível carregar o chamado.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    setLoading(true);
+    loadTicket();
+  }, [loadTicket]);
+
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    let active = true;
+
+    async function loadTechnicians() {
+      try {
+        const res = await apiClient.get('/users/technicians');
+        if (active) {
+          setTechnicians(res?.data || []);
+        }
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    loadTechnicians();
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
+
+  const isClosedOrCancelled =
+    ticket?.status === 'CLOSED' || ticket?.status === 'CANCELLED';
+
+  const canInteract = useMemo(() => {
+    if (!ticket || !user || isClosedOrCancelled) return false;
+    if (user.role === 'ADMIN') return true;
+    if (user.role === 'EMPLOYEE') return ticket.requesterId === user.id;
+    if (user.role === 'TECHNICIAN') return ticket.technicianId === user.id;
+    return false;
+  }, [ticket, user, isClosedOrCancelled]);
+
+  const allowedTransitions = useMemo(
+    () => getAllowedStatusTransitions(ticket, user),
+    [ticket, user]
+  );
+
+  const canClaim =
+    user?.role === 'TECHNICIAN' && ticket?.status === 'OPEN' && !ticket?.technicianId;
+
+  const canEditPriority =
+    !isClosedOrCancelled &&
+    (isAdmin || (user?.role === 'TECHNICIAN' && ticket?.technicianId === user?.id));
+
+  const isRequester = user?.role === 'EMPLOYEE' && ticket?.requesterId === user?.id;
+
+  async function runTicketAction(key, fn) {
+    setActionError('');
+    setActionLoading(key);
+    try {
+      await fn();
+      await loadTicket();
+    } catch (err) {
+      setActionError(err?.message || 'Não foi possível executar a ação.');
+    } finally {
+      setActionLoading('');
+    }
+  }
+
+  async function handleClaim() {
+    await runTicketAction('claim', () => apiClient.post(`/tickets/${id}/claim`));
+  }
+
+  async function handleStatusChange(newStatus) {
+    if (!newStatus || newStatus === ticket?.status) return;
+    await runTicketAction('status', () =>
+      apiClient.patch(`/tickets/${id}/status`, { status: newStatus })
+    );
+  }
+
+  async function handlePriorityChange(newPriority) {
+    if (!newPriority || newPriority === ticket?.priority) return;
+    await runTicketAction('priority', () =>
+      apiClient.patch(`/tickets/${id}/priority`, { priority: newPriority })
+    );
+  }
+
+  async function handleAssignChange(technicianId) {
+    await runTicketAction('assign', () =>
+      apiClient.patch(`/tickets/${id}/assign`, {
+        technicianId: technicianId || null,
+      })
+    );
+  }
+
+  async function handleConfirmCancel() {
+    setCancelModalOpen(false);
+    await handleStatusChange('CANCELLED');
+  }
+
+  async function handleSubmitComment(event) {
+    event.preventDefault();
+    const trimmed = commentContent.trim();
+    if (!trimmed) return;
+
+    setActionError('');
+    setSubmittingComment(true);
+    try {
+      await apiClient.post(`/tickets/${id}/comments`, {
+        content: trimmed,
+        isInternal: isStaff ? isInternal : false,
+      });
+      setCommentContent('');
+      setIsInternal(false);
+      await loadTicket();
+    } catch (err) {
+      setActionError(err?.message || 'Não foi possível enviar o comentário.');
+    } finally {
+      setSubmittingComment(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        Carregando detalhes do chamado...
+      </div>
+    );
+  }
+
+  if (error || !ticket) {
+    return (
+      <div className="space-y-4">
+        <Link
+          to="/tickets"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Voltar para chamados
+        </Link>
+        <Alert variant="error" title="Chamado indisponível">
+          {error || 'Chamado não encontrado.'}
+        </Alert>
+      </div>
+    );
+  }
+
+  const comments = ticket.comments || [];
+  const attachments = ticket.attachments || [];
+  const history = ticket.history || [];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/tickets"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Voltar para chamados
+        </Link>
+      </div>
+
+      {warning && (
+        <Alert variant="warning" title="Atenção" onClose={() => setWarning('')}>
+          {warning}
+        </Alert>
+      )}
+
+      {actionError && (
+        <Alert variant="error" title="Erro na operação" onClose={() => setActionError('')}>
+          {actionError}
+        </Alert>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Main Column */}
+        <div className="space-y-5 lg:col-span-2">
+          <div className="rounded-lg border border-slate-200 bg-white p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <span className="font-mono text-xs font-medium text-slate-500">
+                  {ticket.protocol}
+                </span>
+                <h1 className="mt-1 text-xl font-semibold text-slate-900">{ticket.title}</h1>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant={STATUS_VARIANTS[ticket.status] || 'default'}>
+                  {STATUS_LABELS[ticket.status] || ticket.status}
+                </Badge>
+                <Badge variant={PRIORITY_VARIANTS[ticket.priority] || 'default'}>
+                  {PRIORITY_LABELS[ticket.priority] || ticket.priority}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Descrição
+              </h2>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                {ticket.description}
+              </p>
+            </div>
+          </div>
+
+          <TicketAttachments
+            ticketId={ticket.id}
+            attachments={attachments}
+            canUpload={canInteract}
+            onUploaded={loadTicket}
+          />
+
+          {/* Comments & Internal Notes */}
+          <div className="rounded-lg border border-slate-200 bg-white p-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <MessageSquare className="h-4 w-4 text-slate-400" />
+              Comentários ({comments.length})
+            </h2>
+
+            {comments.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">
+                Nenhum comentário registrado neste chamado.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {comments.map((comment) => (
+                  <div
+                    key={comment.id}
+                    className={[
+                      'rounded-md border p-3.5',
+                      comment.isInternal
+                        ? 'border-amber-200 bg-amber-50/70'
+                        : 'border-slate-200 bg-slate-50/50',
+                    ].join(' ')}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-slate-900">
+                          {comment.author?.name || 'Usuário'}
+                        </span>
+                        {comment.author?.role && (
+                          <span className="text-xs text-slate-500">
+                            ({ROLE_LABELS[comment.author.role] || comment.author.role})
+                          </span>
+                        )}
+                        {comment.isInternal && (
+                          <Badge variant="warning" className="gap-1">
+                            <Lock className="h-3 w-3" />
+                            Nota Interna
+                          </Badge>
+                        )}
+                      </div>
+                      <time className="text-xs text-slate-400">
+                        {formatDateTime(comment.createdAt)}
+                      </time>
+                    </div>
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
+                      {comment.content}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              {canInteract ? (
+                <form onSubmit={handleSubmitComment} className="space-y-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="comment-content"
+                      className="text-sm font-medium text-slate-700"
+                    >
+                      Adicionar comentário
+                    </label>
+                    <textarea
+                      id="comment-content"
+                      rows={3}
+                      value={commentContent}
+                      onChange={(e) => setCommentContent(e.target.value)}
+                      placeholder={
+                        isInternal
+                          ? 'Escreva uma nota interna visível apenas para técnicos e administradores...'
+                          : 'Escreva uma resposta ou atualização...'
+                      }
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    {isStaff ? (
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={isInternal}
+                          onChange={(e) => setIsInternal(e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                        />
+                        <Lock className="h-3.5 w-3.5 text-amber-600" />
+                        Nota interna (oculta para o solicitante)
+                      </label>
+                    ) : (
+                      <span />
+                    )}
+
+                    <Button
+                      type="submit"
+                      loading={submittingComment}
+                      disabled={!commentContent.trim()}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {isInternal ? 'Enviar Nota Interna' : 'Enviar Comentário'}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <p className="text-sm text-slate-500">
+                  {isClosedOrCancelled
+                    ? 'Este chamado está encerrado e não aceita novos comentários ou anexos.'
+                    : user?.role === 'TECHNICIAN' && ticket.technicianId !== user.id
+                    ? 'Assuma o chamado para poder comentar ou enviar anexos.'
+                    : 'Você não tem permissão para comentar neste chamado.'}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Metadata & Actions Sidebar */}
+        <div className="space-y-5">
+          <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-slate-900">Detalhes</h2>
+
+            <dl className="space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-slate-500">Protocolo</dt>
+                <dd className="font-mono text-xs font-medium text-slate-900">{ticket.protocol}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-slate-500">Status</dt>
+                <dd>
+                  <Badge variant={STATUS_VARIANTS[ticket.status] || 'default'}>
+                    {STATUS_LABELS[ticket.status] || ticket.status}
+                  </Badge>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-slate-500">Prioridade</dt>
+                <dd>
+                  <Badge variant={PRIORITY_VARIANTS[ticket.priority] || 'default'}>
+                    {PRIORITY_LABELS[ticket.priority] || ticket.priority}
+                  </Badge>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-slate-500">Categoria</dt>
+                <dd className="font-medium text-slate-900">{ticket.category?.name || '—'}</dd>
+              </div>
+              <div className="flex items-start justify-between gap-2">
+                <dt className="text-slate-500">Solicitante</dt>
+                <dd className="text-right">
+                  <p className="font-medium text-slate-900">{ticket.requester?.name || '—'}</p>
+                  {ticket.requester?.email && (
+                    <p className="text-xs text-slate-500">{ticket.requester.email}</p>
+                  )}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-2">
+                <dt className="text-slate-500">Técnico</dt>
+                <dd className="text-right font-medium text-slate-900">
+                  {ticket.technician?.name || (
+                    <span className="font-normal text-slate-400">Não atribuído</span>
+                  )}
+                </dd>
+              </div>
+              <div className="border-t border-slate-100 pt-3 flex items-center justify-between gap-2">
+                <dt className="text-slate-500">Criado em</dt>
+                <dd className="text-xs text-slate-700">{formatDateTime(ticket.createdAt)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-slate-500">Atualizado em</dt>
+                <dd className="text-xs text-slate-700">{formatDateTime(ticket.updatedAt)}</dd>
+              </div>
+              {ticket.resolvedAt && (
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-slate-500">Resolvido em</dt>
+                  <dd className="text-xs text-slate-700">{formatDateTime(ticket.resolvedAt)}</dd>
+                </div>
+              )}
+              {ticket.closedAt && (
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-slate-500">Fechado em</dt>
+                  <dd className="text-xs text-slate-700">{formatDateTime(ticket.closedAt)}</dd>
+                </div>
+              )}
+            </dl>
+
+            {/* Role-Appropriate Actions */}
+            {(canClaim ||
+              isAdmin ||
+              canEditPriority ||
+              (isStaff && allowedTransitions.length > 0) ||
+              (isRequester && (ticket.status === 'OPEN' || ticket.status === 'RESOLVED'))) && (
+              <div className="space-y-3 border-t border-slate-100 pt-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Ações
+                </h3>
+
+                {canClaim && (
+                  <Button
+                    className="w-full"
+                    loading={actionLoading === 'claim'}
+                    onClick={handleClaim}
+                  >
+                    <UserCheck className="h-4 w-4" />
+                    Assumir Chamado
+                  </Button>
+                )}
+
+                {isAdmin && (
+                  <Select
+                    label="Atribuir Técnico"
+                    value={ticket.technicianId || ''}
+                    onChange={(e) => handleAssignChange(e.target.value)}
+                    disabled={actionLoading === 'assign' || isClosedOrCancelled}
+                    placeholder="Sem técnico atribuído"
+                    options={technicians.map((tech) => ({
+                      value: tech.id,
+                      label: tech.name,
+                    }))}
+                  />
+                )}
+
+                {isStaff && allowedTransitions.length > 0 && (
+                  <Select
+                    label="Alterar Status"
+                    value=""
+                    onChange={(e) => handleStatusChange(e.target.value)}
+                    disabled={actionLoading === 'status'}
+                    placeholder="Selecionar novo status..."
+                    options={allowedTransitions.map((st) => ({
+                      value: st,
+                      label: STATUS_LABELS[st] || st,
+                    }))}
+                  />
+                )}
+
+                {canEditPriority && (
+                  <Select
+                    label="Alterar Prioridade"
+                    value={ticket.priority}
+                    onChange={(e) => handlePriorityChange(e.target.value)}
+                    disabled={actionLoading === 'priority'}
+                    options={PRIORITY_OPTIONS}
+                  />
+                )}
+
+                {isRequester && ticket.status === 'OPEN' && (
+                  <Button
+                    variant="danger"
+                    className="w-full"
+                    loading={actionLoading === 'status'}
+                    onClick={() => setCancelModalOpen(true)}
+                  >
+                    Cancelar Chamado
+                  </Button>
+                )}
+
+                {isRequester && ticket.status === 'RESOLVED' && (
+                  <div className="space-y-2">
+                    <Button
+                      className="w-full"
+                      loading={actionLoading === 'status'}
+                      onClick={() => handleStatusChange('CLOSED')}
+                    >
+                      Confirmar Resolução (Fechar)
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="w-full"
+                      loading={actionLoading === 'status'}
+                      onClick={() => handleStatusChange('IN_PROGRESS')}
+                    >
+                      Reabrir Chamado
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <TicketTimeline history={history} />
+        </div>
+      </div>
+
+      <Modal
+        open={cancelModalOpen}
+        onClose={() => setCancelModalOpen(false)}
+        title="Cancelar Chamado"
+        description="Tem certeza que deseja cancelar este chamado? Essa ação não poderá ser desfeita."
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCancelModalOpen(false)}>
+              Voltar
+            </Button>
+            <Button variant="danger" onClick={handleConfirmCancel}>
+              Confirmar Cancelamento
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600">
+          O chamado <span className="font-mono font-medium">{ticket.protocol}</span> será marcado
+          como cancelado.
+        </p>
+      </Modal>
+    </div>
+  );
+}

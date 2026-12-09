@@ -7,6 +7,9 @@ import RegisterPage from './features/auth/RegisterPage.jsx';
 import ForgotPasswordPage from './features/auth/ForgotPasswordPage.jsx';
 import ResetPasswordPage from './features/auth/ResetPasswordPage.jsx';
 import { getHomeRouteForUser } from './features/auth/authUtils.js';
+import TicketListPage from './features/tickets/TicketListPage.jsx';
+import NewTicketPage from './features/tickets/NewTicketPage.jsx';
+import TicketDetailPage from './features/tickets/TicketDetailPage.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -35,24 +38,9 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route path="/" element={<HomeRedirect />} />
-              <Route
-                path="/tickets"
-                element={
-                  <PlaceholderPage
-                    title="Chamados"
-                    description="Lista e acompanhamento de chamados."
-                  />
-                }
-              />
-              <Route
-                path="/tickets/new"
-                element={
-                  <PlaceholderPage
-                    title="Novo Chamado"
-                    description="Abertura de novo chamado de suporte."
-                  />
-                }
-              />
+              <Route path="/tickets" element={<TicketListPage />} />
+              <Route path="/tickets/new" element={<NewTicketPage />} />
+              <Route path="/tickets/:id" element={<TicketDetailPage />} />
               <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
 
               <Route element={<ProtectedRoute roles={['ADMIN']} />}>

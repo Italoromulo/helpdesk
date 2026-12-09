@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, Search, Ticket } from 'lucide-react';
+import { apiClient } from '../../api/client.js';
+import { useAuth } from '../../contexts/AuthContext.jsx';
+import { Alert } from '../../components/ui/Alert.jsx';
+import { Badge } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { EmptyState } from '../../components/ui/EmptyState.jsx';
+import { Input } from '../../components/ui/Input.jsx';
+import { Pagination } from '../../components/ui/Pagination.jsx';
+import { Select } from '../../components/ui/Select.jsx';
+import { Table } from '../../components/ui/Table.jsx';
+import {
+  PRIORITY_LABELS,
+  PRIORITY_VARIANTS,
+  STATUS_LABELS,
+  STATUS_VARIANTS,
+} from '../../utils/labels.js';
+import { formatDateTime, PRIORITY_OPTIONS, STATUS_OPTIONS } from './ticketUtils.js';
+
+const SORT_OPTIONS = [
+  { value: 'createdAt:desc', label: 'Mais recentes' },
+  { value: 'createdAt:asc', label: 'Mais antigos' },
+  { value: 'updatedAt:desc', label: 'Atualizados recentemente' },
+  { value: 'updatedAt:asc', label: 'Atualizados há mais tempo' },
+];
+
+export default function TicketListPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const isAdmin = user?.role === 'ADMIN';
+  const isStaff = user?.role === 'ADMIN' || user?.role === 'TECHNICIAN';
+
+  const [tickets, setTickets] = useState([]);
+  const [meta, setMeta] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
+  const [categories, setCategories] = useState([]);
+  const [technicians, setTechnicians] = useState([]);
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [priority, setPriority] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [technicianId, setTechnicianId] = useState('');
+  const [unassigned, setUnassigned] = useState(false);
+  const [sort, setSort] = useState('createdAt:desc');
+  const [page, setPage] = useState(1);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadFilterOptions() {
+      try {
+        const catRes = await apiClient.get('/categories');
+        if (active) {
+          setCategories(catRes?.data || []);
+        }
+      } catch {
+        // Non-blocking: filter options fallback to empty
+      }
+
+      if (isAdmin) {
+        try {
+          const techRes = await apiClient.get('/users/technicians');
+          if (active) {
+            setTechnicians(techRes?.data || []);
+          }
+        } catch {
+          // Non-blocking
+        }
+      } else if (active) {
+        setTechnicians([]);
+      }
+    }
+
+    loadFilterOptions();
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
+
+  const fetchTickets = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [sortBy, sortOrder] = sort.split(':');
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('limit', '15');
+      params.set('sortBy', sortBy);
+      params.set('sortOrder', sortOrder);
+
+      if (debouncedSearch) params.set('search', debouncedSearch);
+      if (status) params.set('status', status);
+      if (priority) params.set('priority', priority);
+      if (categoryId) params.set('categoryId', categoryId);
+      if (isAdmin && technicianId) params.set('technicianId', technicianId);
+      if (isStaff && unassigned) params.set('unassigned', 'true');
+
+      const res = await apiClient.get(`/tickets?${params.toString()}`);
+      setTickets(res?.data || []);
+      setMeta(res?.meta || { page: 1, limit: 15, total: 0, totalPages: 1 });
+    } catch (err) {
+      setError(err?.message || 'Não foi possível carregar os chamados.');
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    page,
+    sort,
+    debouncedSearch,
+    status,
+    priority,
+    categoryId,
+    isAdmin,
+    technicianId,
+    isStaff,
+    unassigned,
+  ]);
+
+  useEffect(() => {
+    fetchTickets();
+  }, [fetchTickets]);
+
+  const hasActiveFilters = Boolean(
+    debouncedSearch || status || priority || categoryId || technicianId || unassigned
+  );
+
+  function handleResetFilters() {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setStatus('');
+    setPriority('');
+    setCategoryId('');
+    setTechnicianId('');
+    setUnassigned(false);
+    setSort('createdAt:desc');
+    setPage(1);
+  }
+
+  const columns = useMemo(
+    () => [
+      {
+        key: 'protocol',
+        header: 'Protocolo',
+        cellClassName: 'whitespace-nowrap font-mono text-xs font-medium text-slate-900',
+        render: (row) => row.protocol,
+      },
+      {
+        key: 'title',
+        header: 'Título',
+        render: (row) => (
+          <div className="min-w-[200px]">
+            <p className="font-medium text-slate-900">{row.title}</p>
+            {row.requester?.name && (
+              <p className="mt-0.5 text-xs text-slate-500">Solicitante: {row.requester.name}</p>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        cellClassName: 'whitespace-nowrap',
+        render: (row) => (
+          <Badge variant={STATUS_VARIANTS[row.status] || 'default'}>
+            {STATUS_LABELS[row.status] || row.status}
+          </Badge>
+        ),
+      },
+      {
+        key: 'priority',
+        header: 'Prioridade',
+        cellClassName: 'whitespace-nowrap',
+        render: (row) => (
+          <Badge variant={PRIORITY_VARIANTS[row.priority] || 'default'}>
+            {PRIORITY_LABELS[row.priority] || row.priority}
+          </Badge>
+        ),
+      },
+      {
+        key: 'category',
+        header: 'Categoria',
+        cellClassName: 'whitespace-nowrap text-slate-600',
+        render: (row) => row.category?.name || '—',
+      },
+      {
+        key: 'technician',
+        header: 'Técnico',
+        cellClassName: 'whitespace-nowrap text-slate-600',
+        render: (row) =>
+          row.technician?.name || <span className="text-slate-400">Não atribuído</span>,
+      },
+      {
+        key: 'updatedAt',
+        header: 'Atualizado em',
+        cellClassName: 'whitespace-nowrap text-xs text-slate-500',
+        render: (row) => formatDateTime(row.updatedAt),
+      },
+    ],
+    []
+  );
+
+  const categoryOptions = categories.map((cat) => ({ value: cat.id, label: cat.name }));
+  const technicianOptions = technicians.map((tech) => ({ value: tech.id, label: tech.name }));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900">Chamados</h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Acompanhe solicitações, responda chamados e gerencie atendimentos.
+          </p>
+        </div>
+
+        <Link
+          to="/tickets/new"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+        >
+          <Plus className="h-4 w-4" />
+          + Novo Chamado
+        </Link>
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+          <div className="sm:col-span-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input
+                aria-label="Buscar chamados"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Buscar por protocolo ou título..."
+                className="pl-9"
+              />
+            </div>
+          </div>
+
+          <Select
+            aria-label="Filtrar por status"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Todos os status"
+            options={STATUS_OPTIONS}
+          />
+
+          <Select
+            aria-label="Filtrar por prioridade"
+            value={priority}
+            onChange={(e) => {
+              setPriority(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Todas as prioridades"
+            options={PRIORITY_OPTIONS}
+          />
+
+          <Select
+            aria-label="Filtrar por categoria"
+            value={categoryId}
+            onChange={(e) => {
+              setCategoryId(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Todas as categorias"
+            options={categoryOptions}
+          />
+
+          <Select
+            aria-label="Ordenar por"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setPage(1);
+            }}
+            options={SORT_OPTIONS}
+          />
+        </div>
+
+        {(isAdmin || isStaff || hasActiveFilters) && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center gap-4">
+              {isAdmin && (
+                <div className="w-56">
+                  <Select
+                    aria-label="Filtrar por técnico"
+                    value={technicianId}
+                    onChange={(e) => {
+                      setTechnicianId(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Todos os técnicos"
+                    options={technicianOptions}
+                  />
+                </div>
+              )}
+
+              {isStaff && (
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    aria-label="Apenas não atribuídos"
+                    checked={unassigned}
+                    onChange={(e) => {
+                      setUnassigned(e.target.checked);
+                      setPage(1);
+                    }}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  Apenas não atribuídos
+                </label>
+              )}
+            </div>
+
+            {hasActiveFilters && (
+              <Button variant="ghost" size="sm" onClick={handleResetFilters}>
+                Limpar filtros
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <Alert variant="error" title="Erro ao carregar chamados" onClose={() => setError('')}>
+          {error}
+        </Alert>
+      )}
+
+      <Table
+        columns={columns}
+        data={tickets}
+        loading={loading}
+        onRowClick={(row) => navigate(`/tickets/${row.id}`)}
+        emptyState={
+          <EmptyState
+            icon={Ticket}
+            title="Nenhum chamado encontrado"
+            description={
+              hasActiveFilters
+                ? 'Tente ajustar os filtros ou termos de busca para encontrar chamados.'
+                : 'Ainda não há chamados registrados nesta visualização.'
+            }
+            action={
+              hasActiveFilters ? (
+                <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+                  Limpar filtros
+                </Button>
+              ) : (
+                <Link
+                  to="/tickets/new"
+                  className="inline-flex h-8 items-center justify-center rounded-md bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
+                >
+                  Abrir primeiro chamado
+                </Link>
+              )
+            }
+          />
+        }
+      />
+
+      <Pagination
+        page={meta.page}
+        totalPages={meta.totalPages}
+        totalItems={meta.total}
+        onPageChange={setPage}
+      />
+    </div>
+  );
+}
