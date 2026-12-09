@@ -24,7 +24,7 @@ function getAllowedStatusTransitions(ticket, user) {
   const { status, technicianId, requesterId } = ticket;
   const isAdmin = user.role === 'ADMIN';
   const isAssignedTech = user.role === 'TECHNICIAN' && technicianId === user.id;
-  const isOwner = user.role === 'EMPLOYEE' && requesterId === user.id;
+  const isOwner = requesterId === user.id;
 
   const transitions = [];
 
@@ -123,7 +123,9 @@ export default function TicketDetailPage() {
     if (!ticket || !user || isClosedOrCancelled) return false;
     if (user.role === 'ADMIN') return true;
     if (user.role === 'EMPLOYEE') return ticket.requesterId === user.id;
-    if (user.role === 'TECHNICIAN') return ticket.technicianId === user.id;
+    if (user.role === 'TECHNICIAN') {
+      return ticket.technicianId === user.id || ticket.requesterId === user.id;
+    }
     return false;
   }, [ticket, user, isClosedOrCancelled]);
 
@@ -139,7 +141,7 @@ export default function TicketDetailPage() {
     !isClosedOrCancelled &&
     (isAdmin || (user?.role === 'TECHNICIAN' && ticket?.technicianId === user?.id));
 
-  const isRequester = user?.role === 'EMPLOYEE' && ticket?.requesterId === user?.id;
+  const isRequester = ticket?.requesterId === user?.id;
 
   async function runTicketAction(key, fn) {
     setActionError('');
@@ -375,7 +377,7 @@ export default function TicketDetailPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    {isStaff ? (
+                    {isAdmin || ticket?.technicianId === user?.id ? (
                       <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
                         <input
                           type="checkbox"
