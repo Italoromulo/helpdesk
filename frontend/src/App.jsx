@@ -14,6 +14,7 @@ import DashboardPage from './features/dashboard/DashboardPage.jsx';
 import UsersPage from './features/admin/UsersPage.jsx';
 import CategoriesDepartmentsPage from './features/admin/CategoriesDepartmentsPage.jsx';
 import AuditLogsPage from './features/admin/AuditLogsPage.jsx';
+import NotificationsPage from './features/notifications/NotificationsPage.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -36,6 +37,7 @@ export default function App() {
               <Route path="/tickets" element={<TicketListPage />} />
               <Route path="/tickets/new" element={<NewTicketPage />} />
               <Route path="/tickets/:id" element={<TicketDetailPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
 
               <Route element={<ProtectedRoute roles={['ADMIN']} />}>

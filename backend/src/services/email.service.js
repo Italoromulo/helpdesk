@@ -30,38 +30,47 @@ function getSmtpConfig() {
   return { host, port, secure, user, pass, from };
 }
 
+async function sendMail({ to, subject, text, html, devPreview }) {
+  const smtp = getSmtpConfig();
+
+  if (!smtp.host) {
+    if ((process.env.NODE_ENV || env.NODE_ENV) !== 'test') {
+      console.info(`[email:dev-log] To ${to} | ${subject}: ${devPreview || text}`);
+    }
+    return {
+      delivered: true,
+      mode: 'dev-log',
+      previewUrl: devPreview || null,
+    };
+  }
+
+  const transport = nodemailer.createTransport({
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
+    ...(smtp.user && smtp.pass ? { auth: { user: smtp.user, pass: smtp.pass } } : {}),
+  });
+
+  const info = await transport.sendMail({
+    from: smtp.from,
+    to,
+    subject,
+    text,
+    html,
+  });
+
+  return {
+    delivered: true,
+    mode: 'smtp',
+    messageId: info.messageId,
+  };
+}
+
 /**
- * Transactional email service (MVP: password reset via SMTP or dev-log fallback).
+ * Transactional email service (SMTP when configured or dev-log fallback).
  */
 export const emailService = {
-  /**
-   * Send a password reset email via SMTP when configured, or log a dev preview otherwise.
-   * @param {{ to: string, name?: string, resetUrl: string }} params
-   * @returns {Promise<{ delivered: true, mode: 'dev-log', previewUrl: string } | { delivered: true, mode: 'smtp', messageId: string }>}
-   */
   async sendPasswordReset({ to, name, resetUrl }) {
-    const smtp = getSmtpConfig();
-
-    if (!smtp.host) {
-      if ((process.env.NODE_ENV || env.NODE_ENV) !== 'test') {
-        console.info(`[email:dev-log] Password reset for ${to}: ${resetUrl}`);
-      }
-      return {
-        delivered: true,
-        mode: 'dev-log',
-        previewUrl: resetUrl,
-      };
-    }
-
-    const transport = nodemailer.createTransport({
-      host: smtp.host,
-      port: smtp.port,
-      secure: smtp.secure,
-      ...(smtp.user && smtp.pass
-        ? { auth: { user: smtp.user, pass: smtp.pass } }
-        : {}),
-    });
-
     const recipientName = name?.trim() || 'User';
     const subject = 'SupportDesk - Password Reset';
     const text = [
@@ -77,19 +86,32 @@ export const emailService = {
     const safeUrl = escapeHtml(resetUrl);
     const html = `<p>Hello ${safeName},</p><p>We received a request to reset your SupportDesk password.</p><p><a href="${safeUrl}">Reset your password</a></p><p>If you did not request this, you can safely ignore this email.</p>`;
 
-    const info = await transport.sendMail({
-      from: smtp.from,
-      to,
-      subject,
-      text,
-      html,
-    });
+    return sendMail({ to, subject, text, html, devPreview: resetUrl });
+  },
 
-    return {
-      delivered: true,
-      mode: 'smtp',
-      messageId: info.messageId,
-    };
+  async sendNotificationEmail({ to, name, title, message, ticketUrl }) {
+    const recipientName = name?.trim() || 'Colaborador';
+    const subject = `SupportDesk — ${title}`;
+    const text = [
+      `Olá ${recipientName},`,
+      '',
+      title,
+      message,
+      ticketUrl ? `Acesse o chamado: ${ticketUrl}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const safeName = escapeHtml(recipientName);
+    const safeTitle = escapeHtml(title);
+    const safeMessage = escapeHtml(message);
+    const safeUrl = ticketUrl ? escapeHtml(ticketUrl) : '';
+    const linkHtml = safeUrl
+      ? `<p><a href="${safeUrl}">Abrir chamado no SupportDesk</a></p>`
+      : '';
+    const html = `<p>Olá ${safeName},</p><p><strong>${safeTitle}</strong></p><p>${safeMessage}</p>${linkHtml}`;
+
+    return sendMail({ to, subject, text, html, devPreview: ticketUrl || title });
   },
 };
 

@@ -1352,6 +1352,70 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/notifications': {
+      get: {
+        tags: ['Notifications'],
+        summary: 'List current user notifications',
+        security: bearerAuth,
+        parameters: [
+          { name: 'unreadOnly', in: 'query', schema: { type: 'boolean' } },
+          ...paginationParams,
+        ],
+        responses: {
+          200: { description: 'Paginated notifications with unreadCount' },
+          401: errorResponse('Unauthorized'),
+        },
+      },
+    },
+    '/api/notifications/unread-count': {
+      get: {
+        tags: ['Notifications'],
+        summary: 'Get unread notifications count',
+        security: bearerAuth,
+        responses: {
+          200: { description: 'Unread count' },
+          401: errorResponse('Unauthorized'),
+        },
+      },
+    },
+    '/api/notifications/{id}/read': {
+      patch: {
+        tags: ['Notifications'],
+        summary: 'Mark notification as read',
+        security: bearerAuth,
+        parameters: [uuidPathParam('id', 'Notification ID')],
+        responses: {
+          200: { description: 'Marked as read' },
+          403: errorResponse('Forbidden'),
+          404: errorResponse('Not found'),
+        },
+      },
+    },
+    '/api/notifications/read-all': {
+      post: {
+        tags: ['Notifications'],
+        summary: 'Mark all notifications as read',
+        security: bearerAuth,
+        responses: {
+          200: { description: 'All marked as read' },
+          401: errorResponse('Unauthorized'),
+        },
+      },
+    },
+    '/api/notifications/preferences': {
+      get: {
+        tags: ['Notifications'],
+        summary: 'Get notification preferences',
+        security: bearerAuth,
+        responses: { 200: { description: 'User preferences' } },
+      },
+      put: {
+        tags: ['Notifications'],
+        summary: 'Update notification preferences',
+        security: bearerAuth,
+        responses: { 200: { description: 'Updated preferences' } },
+      },
+    },
   },
 };
 

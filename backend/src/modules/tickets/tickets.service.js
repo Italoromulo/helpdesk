@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../errors/AppError.js';
 import { auditService } from '../../services/audit.service.js';
 import { slaService } from '../sla/sla.service.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 import { generateProtocol } from './protocol.js';
 import { canAccessTicket, validateTransition } from './ticketStateMachine.js';
 
@@ -167,7 +168,7 @@ export const ticketsService = {
       throw new AppError('Category not found or inactive', 400, 'INVALID_CATEGORY');
     }
 
-    return prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
       const protocol = await generateProtocol(tx);
       const now = new Date();
       const deadlines = await slaService.calculateInitialDeadlines(priority, now, tx);
@@ -201,6 +202,9 @@ export const ticketsService = {
       const [enriched] = await slaService.enrichTicketsWithSla([ticket], now, tx);
       return enriched;
     });
+
+    await notificationsService.notifyAdminsTicketCreated(created, user.id);
+    return created;
   },
 
   /**
@@ -288,6 +292,12 @@ export const ticketsService = {
       });
     }
 
+    if (enriched.sla.overallStatus === 'BREACHED') {
+      await notificationsService.notifySlaAlert(enriched, 'SLA_BREACHED');
+    } else if (enriched.sla.overallStatus === 'AT_RISK') {
+      await notificationsService.notifySlaAlert(enriched, 'SLA_AT_RISK');
+    }
+
     return enriched;
   },
 
@@ -369,7 +379,7 @@ export const ticketsService = {
         ? 'CANCELLED'
         : 'STATUS_CHANGED';
 
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       if (existing.status === 'WAITING_USER' && newStatus !== 'WAITING_USER') {
         const pauseExt = await slaService.computePauseExtension(existing, now, tx);
         updateData.slaPausedAt = null;
@@ -449,6 +459,25 @@ export const ticketsService = {
       await slaService.recordBreachesIfNeeded(updated, enriched.sla, tx);
       return enriched;
     });
+
+    const notifType = isReopen
+      ? 'TICKET_REOPENED'
+      : newStatus === 'WAITING_USER'
+        ? 'TICKET_WAITING_USER'
+        : newStatus === 'RESOLVED'
+          ? 'TICKET_RESOLVED'
+          : 'TICKET_STATUS_CHANGED';
+
+    await notificationsService.dispatch({
+      recipientIds: [result.requesterId, result.technicianId],
+      actorId: user.id,
+      ticketId: result.id,
+      type: notifType,
+      title: `Status atualizado: ${result.protocol}`,
+      message: `O chamado "${result.title}" agora está em ${newStatus}.`,
+    });
+
+    return result;
   },
 
   /**
@@ -481,7 +510,7 @@ export const ticketsService = {
       throw new AppError('Access denied', 403, 'FORBIDDEN');
     }
 
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const now = new Date();
       let deadlineUpdate = {};
       if (existing.priority !== priority) {
@@ -515,6 +544,19 @@ export const ticketsService = {
       const [enriched] = await slaService.enrichTicketsWithSla([updated], now, tx);
       return enriched;
     });
+
+    if (existing.priority !== priority) {
+      await notificationsService.dispatch({
+        recipientIds: [result.requesterId, result.technicianId],
+        actorId: user.id,
+        ticketId: result.id,
+        type: 'TICKET_PRIORITY_CHANGED',
+        title: `Prioridade alterada: ${result.protocol}`,
+        message: `A prioridade do chamado "${result.title}" foi alterada para ${priority}.`,
+      });
+    }
+
+    return result;
   },
 
   /**
@@ -549,7 +591,7 @@ export const ticketsService = {
         );
       }
 
-      return prisma.$transaction(async (tx) => {
+      const assigned = await prisma.$transaction(async (tx) => {
         const updated = await tx.ticket.update({
           where: { id },
           data: { technicianId },
@@ -585,6 +627,17 @@ export const ticketsService = {
 
         return updated;
       });
+
+      await notificationsService.dispatch({
+        recipientIds: [technicianId, assigned.requesterId],
+        actorId: user.id,
+        ticketId: assigned.id,
+        type: 'TICKET_ASSIGNED',
+        title: `Chamado atribuído: ${assigned.protocol}`,
+        message: `O chamado "${assigned.title}" foi atribuído para atendimento.`,
+      });
+
+      return assigned;
     }
 
     const shouldRevertToOpen =
@@ -632,7 +685,7 @@ export const ticketsService = {
    * Atomically claim an unassigned OPEN ticket (TECHNICIAN only).
    */
   async claim(id, user) {
-    return prisma.$transaction(async (tx) => {
+    const claimed = await prisma.$transaction(async (tx) => {
       const result = await tx.ticket.updateMany({
         where: {
           id,
@@ -686,6 +739,17 @@ export const ticketsService = {
         include: TICKET_SUMMARY_INCLUDE,
       });
     });
+
+    await notificationsService.dispatch({
+      recipientIds: [claimed.requesterId],
+      actorId: user.id,
+      ticketId: claimed.id,
+      type: 'TICKET_CLAIMED',
+      title: `Chamado assumido: ${claimed.protocol}`,
+      message: `${user.name || 'Um técnico'} assumiu o atendimento do chamado "${claimed.title}".`,
+    });
+
+    return claimed;
   },
 };
 

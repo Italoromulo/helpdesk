@@ -48,6 +48,20 @@ enum SlaBreachType {
   POLICY_RECALCULATED
 }
 
+enum NotificationType {
+  TICKET_CREATED
+  TICKET_ASSIGNED
+  TICKET_CLAIMED
+  TICKET_STATUS_CHANGED
+  TICKET_PRIORITY_CHANGED
+  TICKET_COMMENT_ADDED
+  TICKET_WAITING_USER
+  TICKET_RESOLVED
+  TICKET_REOPENED
+  SLA_AT_RISK
+  SLA_BREACHED
+}
+
 model Department {
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @unique
@@ -77,8 +91,10 @@ model User {
   assignedTickets     Ticket[]             @relation("TicketTechnician")
   comments            TicketComment[]
   attachments         TicketAttachment[]
-  ticketHistories     TicketHistory[]
-  auditLogs           AuditLog[]
+  ticketHistories        TicketHistory[]
+  auditLogs              AuditLog[]
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
 }
 
 model RefreshToken {
@@ -161,8 +177,9 @@ model Ticket {
   technician  User?              @relation("TicketTechnician", fields: [technicianId], references: [id], onDelete: SetNull)
   comments    TicketComment[]
   attachments TicketAttachment[]
-  history     TicketHistory[]
-  slaBreaches SlaBreachLog[]
+  history       TicketHistory[]
+  slaBreaches   SlaBreachLog[]
+  notifications Notification[]
 
   @@index([status])
   @@index([priority])
@@ -211,6 +228,40 @@ model SlaBreachLog {
 
   @@index([ticketId])
   @@index([type])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  ticketId  String?          @db.Uuid
+  type      NotificationType
+  title     String
+  message   String
+  dedupeKey String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@index([userId, dedupeKey])
+  @@index([ticketId])
+}
+
+model NotificationPreference {
+  id                    String   @id @default(uuid()) @db.Uuid
+  userId                String   @unique @db.Uuid
+  inAppEnabled          Boolean  @default(true)
+  emailEnabled          Boolean  @default(true)
+  notifyOnComments      Boolean  @default(true)
+  notifyOnStatusChanges Boolean  @default(true)
+  notifyOnAssignments   Boolean  @default(true)
+  notifyOnSlaAlerts     Boolean  @default(true)
+  updatedAt             DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model TicketComment {

@@ -11,16 +11,19 @@ import {
   Menu,
   X,
   Headset,
+  Bell,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { ROLE_LABELS, ROLE_VARIANTS } from '../../utils/labels.js';
 import { Badge } from '../ui/Badge.jsx';
 import { Button } from '../ui/Button.jsx';
+import { NotificationBell } from './NotificationBell.jsx';
 
 function getPageContext(pathname) {
   if (pathname.startsWith('/tickets/new')) return 'Abertura de Chamado';
   if (pathname.startsWith('/tickets/')) return 'Detalhe do Chamado';
   if (pathname.startsWith('/tickets')) return 'Central de Chamados';
+  if (pathname.startsWith('/notifications')) return 'Notificações';
   if (pathname.startsWith('/admin/dashboard')) return 'Painel Executivo';
   if (pathname.startsWith('/admin/users')) return 'Usuários e Técnicos';
   if (pathname.startsWith('/admin/settings')) return 'Categorias e Departamentos';
@@ -49,6 +52,11 @@ export function AppLayout({ children }) {
       to: '/tickets/new',
       label: 'Novo Chamado',
       icon: Plus,
+    },
+    {
+      to: '/notifications',
+      label: 'Notificações',
+      icon: Bell,
     },
   ];
 
@@ -220,6 +228,7 @@ export function AppLayout({ children }) {
           </div>
 
           <div className="flex items-center gap-3">
+            <NotificationBell />
             {location.pathname !== '/tickets/new' && (
               <Link to="/tickets/new">
                 <Button size="sm">

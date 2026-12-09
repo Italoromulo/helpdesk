@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../errors/AppError.js';
 import { slaService } from '../sla/sla.service.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 import { USER_PUBLIC_SELECT } from '../tickets/tickets.service.js';
 
 /**
@@ -40,6 +41,8 @@ export const commentsService = {
       where: { id: ticketId },
       select: {
         id: true,
+        protocol: true,
+        title: true,
         status: true,
         priority: true,
         createdAt: true,
@@ -102,9 +105,9 @@ export const commentsService = {
       (user.role === 'TECHNICIAN' || user.role === 'ADMIN') &&
       !ticket.firstResponseAt;
 
-    return prisma.$transaction(async (tx) => {
+    const comment = await prisma.$transaction(async (tx) => {
       const now = new Date();
-      const comment = await tx.ticketComment.create({
+      const createdComment = await tx.ticketComment.create({
         data: {
           ticketId: ticket.id,
           authorId: user.id,
@@ -123,7 +126,7 @@ export const commentsService = {
           ticketId: ticket.id,
           actorId: user.id,
           action: isInternal ? 'INTERNAL_NOTE_ADDED' : 'COMMENT_ADDED',
-          metadata: { commentId: comment.id },
+          metadata: { commentId: createdComment.id },
         },
       });
 
@@ -163,8 +166,21 @@ export const commentsService = {
         });
       }
 
-      return comment;
+      return createdComment;
     });
+
+    if (!isInternal) {
+      await notificationsService.dispatch({
+        recipientIds: [ticket.requesterId, ticket.technicianId],
+        actorId: user.id,
+        ticketId: ticket.id,
+        type: 'TICKET_COMMENT_ADDED',
+        title: `Novo comentário em ${ticket.protocol}`,
+        message: `${user.name || 'Usuário'} comentou no chamado "${ticket.title}".`,
+      });
+    }
+
+    return comment;
   },
 };
 
