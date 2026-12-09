@@ -12,6 +12,7 @@ import {
   X,
   Headset,
   Bell,
+  Star,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { ROLE_LABELS, ROLE_VARIANTS } from '../../utils/labels.js';
@@ -26,7 +27,8 @@ function getPageContext(pathname) {
   if (pathname.startsWith('/notifications')) return 'Notificações';
   if (pathname.startsWith('/admin/dashboard')) return 'Painel Executivo';
   if (pathname.startsWith('/admin/users')) return 'Usuários e Técnicos';
-  if (pathname.startsWith('/admin/settings')) return 'Categorias e Departamentos';
+  if (pathname.startsWith('/admin/settings')) return 'Categorias, SLA e Modelos';
+  if (pathname.startsWith('/admin/ratings')) return 'Avaliações (CSAT)';
   if (pathname.startsWith('/admin/audit')) return 'Trilha de Auditoria';
   return 'SupportDesk';
 }
@@ -76,6 +78,11 @@ export function AppLayout({ children }) {
           to: '/admin/settings',
           label: 'Configurações',
           icon: Settings,
+        },
+        {
+          to: '/admin/ratings',
+          label: 'Avaliações',
+          icon: Star,
         },
         {
           to: '/admin/audit',

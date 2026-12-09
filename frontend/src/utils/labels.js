@@ -79,6 +79,7 @@ export const AUDIT_ACTION_LABELS = {
   SLA_CALENDAR_UPDATED: 'Calendário de SLA atualizado',
   SLA_HOLIDAY_CREATED: 'Feriado de SLA cadastrado',
   SLA_HOLIDAY_DELETED: 'Feriado de SLA removido',
+  TICKET_RATED: 'Chamado avaliado (CSAT)',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -91,6 +92,7 @@ export const AUDIT_ENTITY_LABELS = {
   SlaPolicy: 'Política de SLA',
   BusinessCalendar: 'Calendário comercial',
   BusinessHoliday: 'Feriado',
+  TicketRating: 'Avaliação CSAT',
 };
 
 export const SLA_STATUS_LABELS = {

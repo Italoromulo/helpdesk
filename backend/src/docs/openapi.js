@@ -1416,6 +1416,39 @@ export const openApiSpec = {
         responses: { 200: { description: 'Updated preferences' } },
       },
     },
+    '/api/tickets/{id}/rating': {
+      post: {
+        tags: ['Ratings'],
+        summary: 'Submit CSAT rating (1-5) for a resolved/closed ticket (requester only)',
+        security: bearerAuth,
+        parameters: [uuidPathParam('id', 'Ticket ID')],
+        responses: {
+          201: { description: 'Rating created' },
+          400: errorResponse('Ticket not resolved or validation error'),
+          403: errorResponse('Forbidden'),
+          409: errorResponse('Rating already exists for this cycle'),
+        },
+      },
+    },
+    '/api/ratings': {
+      get: {
+        tags: ['Ratings'],
+        summary: 'List CSAT ratings with filters (ADMIN only)',
+        security: bearerAuth,
+        parameters: [
+          { name: 'technicianId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'categoryId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'maxScore', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 5 } },
+          { name: 'startDate', in: 'query', schema: { type: 'string' } },
+          { name: 'endDate', in: 'query', schema: { type: 'string' } },
+          ...paginationParams,
+        ],
+        responses: {
+          200: { description: 'Paginated CSAT ratings' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
   },
 };
 

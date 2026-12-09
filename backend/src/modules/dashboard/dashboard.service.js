@@ -35,6 +35,8 @@ export const dashboardService = {
       techStatusGroups,
       resolvedTickets,
       slaCandidateTickets,
+      ratingGroups,
+      techRatingGroups,
     ] = await Promise.all([
       prisma.ticket.groupBy({
         by: ['status'],
@@ -95,6 +97,16 @@ export const dashboardService = {
           slaPausedAt: true,
           slaPausedMinutes: true,
         },
+      }),
+      prisma.ticketRating.groupBy({
+        by: ['score'],
+        _count: { _all: true },
+      }),
+      prisma.ticketRating.groupBy({
+        by: ['technicianId'],
+        where: { technicianId: { not: null } },
+        _avg: { score: true },
+        _count: { _all: true },
       }),
     ]);
 
@@ -159,11 +171,25 @@ export const dashboardService = {
       }
     }
 
+    const techRatingMap = new Map(
+      techRatingGroups.map((g) => [
+        g.technicianId,
+        {
+          avgRating: g._avg.score ? roundTo2Decimals(g._avg.score) : null,
+          ratingCount: g._count._all,
+        },
+      ])
+    );
+
     const technicianPerformance = technicians
       .map((tech) => {
         const counts = techCountsMap.get(tech.id) ?? {
           assignedCount: 0,
           resolvedCount: 0,
+        };
+        const ratings = techRatingMap.get(tech.id) ?? {
+          avgRating: null,
+          ratingCount: 0,
         };
         return {
           technicianId: tech.id,
@@ -172,6 +198,8 @@ export const dashboardService = {
           assignedCount: counts.assignedCount,
           resolvedCount: counts.resolvedCount,
           avgResolutionHours: computeAvgResolutionHours(resolvedByTechMap.get(tech.id)),
+          avgRating: ratings.avgRating,
+          ratingCount: ratings.ratingCount,
         };
       })
       .sort(
@@ -211,6 +239,17 @@ export const dashboardService = {
     const avgFirstResponseHours =
       firstResponseCount > 0 ? roundTo2Decimals(firstResponseTotalHours / firstResponseCount) : 0;
 
+    const ratingScoreMap = new Map(ratingGroups.map((g) => [g.score, g._count._all]));
+    let totalRatings = 0;
+    let scoreSum = 0;
+    const ratingDistribution = [1, 2, 3, 4, 5].map((score) => {
+      const count = ratingScoreMap.get(score) ?? 0;
+      totalRatings += count;
+      scoreSum += score * count;
+      return { score, count };
+    });
+    const averageScore = totalRatings > 0 ? roundTo2Decimals(scoreSum / totalRatings) : 0;
+
     return {
       total,
       open,
@@ -228,6 +267,11 @@ export const dashboardService = {
         paused,
         met,
         avgFirstResponseHours,
+      },
+      csatMetrics: {
+        averageScore,
+        totalRatings,
+        distribution: ratingDistribution,
       },
     };
   },

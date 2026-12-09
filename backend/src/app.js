@@ -20,6 +20,7 @@ import auditRoutes from './modules/audit/audit.routes.js';
 import quickRepliesRoutes from './modules/quickReplies/quickReplies.routes.js';
 import slaRoutes from './modules/sla/sla.routes.js';
 import notificationsRoutes from './modules/notifications/notifications.routes.js';
+import ratingsRoutes, { ticketRatingRouter } from './modules/ratings/ratings.routes.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -53,7 +54,9 @@ export function createApp() {
   app.use('/api/tickets', ticketsRoutes);
   app.use('/api/tickets/:id/comments', commentsRoutes);
   app.use('/api/tickets/:id/attachments', ticketAttachmentsRouter);
+  app.use('/api/tickets/:id/rating', ticketRatingRouter);
   app.use('/api/attachments', attachmentsRoutes);
+  app.use('/api/ratings', ratingsRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/audit-logs', auditRoutes);
   app.use('/api/quick-replies', quickRepliesRoutes);

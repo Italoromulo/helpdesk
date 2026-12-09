@@ -260,6 +260,14 @@ export const ticketsService = {
         slaBreaches: {
           orderBy: { detectedAt: 'desc' },
         },
+        ratings: {
+          orderBy: { resolutionCycle: 'asc' },
+          include: {
+            requester: {
+              select: USER_PUBLIC_SELECT,
+            },
+          },
+        },
       },
     });
 
@@ -371,6 +379,7 @@ export const ticketsService = {
       updateData.resolvedAt = null;
       updateData.closedAt = null;
       updateData.slaPausedAt = null;
+      updateData.resolutionCycle = { increment: 1 };
     }
 
     const historyAction = isReopen

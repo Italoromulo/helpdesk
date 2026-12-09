@@ -360,6 +360,8 @@ describe('Dashboard Summary, Audit Logs & OpenAPI Docs Integration Tests', () =>
         assignedCount: 3,
         resolvedCount: 2,
         avgResolutionHours: 1.5,
+        avgRating: null,
+        ratingCount: 0,
       });
       expect(tech2Perf).toEqual({
         technicianId: tech2.user.id,
@@ -368,6 +370,8 @@ describe('Dashboard Summary, Audit Logs & OpenAPI Docs Integration Tests', () =>
         assignedCount: 2,
         resolvedCount: 1,
         avgResolutionHours: 2,
+        avgRating: null,
+        ratingCount: 0,
       });
       expect(tech3Perf).toEqual({
         technicianId: tech3.user.id,
@@ -376,6 +380,8 @@ describe('Dashboard Summary, Audit Logs & OpenAPI Docs Integration Tests', () =>
         assignedCount: 1,
         resolvedCount: 0,
         avgResolutionHours: 0,
+        avgRating: null,
+        ratingCount: 0,
       });
     });
   });

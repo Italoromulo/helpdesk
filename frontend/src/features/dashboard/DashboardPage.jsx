@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -14,6 +15,7 @@ import {
   FolderOpen,
   Hourglass,
   RefreshCw,
+  Star,
   Ticket,
   Users,
 } from 'lucide-react';
@@ -128,6 +130,20 @@ export default function DashboardPage() {
         header: 'Tempo Médio de Resolução',
         cellClassName: 'whitespace-nowrap text-[#5A626A] tabular-nums',
         render: (row) => formatHours(row.avgResolutionHours),
+      },
+      {
+        key: 'avgRating',
+        header: 'Satisfação (CSAT)',
+        cellClassName: 'whitespace-nowrap text-[#14171A] tabular-nums',
+        render: (row) =>
+          row.ratingCount > 0 ? (
+            <span>
+              <span className="font-semibold">{row.avgRating}</span> ★{' '}
+              <span className="text-xs text-[#7C848D]">({row.ratingCount})</span>
+            </span>
+          ) : (
+            <span className="text-[#7C848D]">—</span>
+          ),
       },
     ],
     []
@@ -336,6 +352,71 @@ export default function DashboardPage() {
               )}
             </div>
           </section>
+
+          {summary.csatMetrics && (
+            <section
+              aria-label="Indicadores de CSAT"
+              className="rounded-lg border border-[#E4E5E1] bg-white p-5 shadow-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E5E1] pb-3">
+                <div className="flex items-center gap-2">
+                  <Star className="h-4 w-4 text-[#F79009]" />
+                  <h2 className="text-sm font-semibold text-[#14171A]">
+                    Satisfação dos Usuários (CSAT)
+                  </h2>
+                </div>
+                <Link
+                  to="/admin/ratings"
+                  className="text-xs font-semibold text-[#0F5C4D] hover:text-[#0B463B]"
+                >
+                  Ver avaliações detalhadas
+                </Link>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-12">
+                <div className="flex items-center gap-6 md:col-span-4">
+                  <div>
+                    <p className="text-xs text-[#5A626A]">Média Geral</p>
+                    <p className="mt-1 text-3xl font-semibold tracking-tight text-[#14171A] tabular-nums">
+                      {summary.csatMetrics.averageScore || 0}
+                      <span className="text-base font-normal text-[#7C848D]"> / 5</span>
+                    </p>
+                  </div>
+                  <div className="border-l border-[#E4E5E1] pl-6">
+                    <p className="text-xs text-[#5A626A]">Avaliações Recebidas</p>
+                    <p className="mt-1 text-3xl font-semibold tracking-tight text-[#14171A] tabular-nums">
+                      {summary.csatMetrics.totalRatings ?? 0}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 md:col-span-8">
+                  {[...(summary.csatMetrics.distribution || [])]
+                    .sort((a, b) => b.score - a.score)
+                    .map((item) => {
+                      const total = summary.csatMetrics.totalRatings || 0;
+                      const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+                      return (
+                        <div key={item.score} className="flex items-center gap-3 text-xs">
+                          <span className="w-10 font-medium text-[#5A626A] tabular-nums">
+                            {item.score} ★
+                          </span>
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F2F4F7]">
+                            <div
+                              className="h-full rounded-full bg-[#0F5C4D]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-12 text-right text-[#5A626A] tabular-nums">
+                            {item.count}
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* Technician Performance Table */}
           <section className="space-y-3">
