@@ -1,0 +1,70 @@
+import { z } from 'zod';
+import { optionalBooleanQuery } from '../../utils/http.js';
+
+const ticketStatusEnum = z.enum([
+  'OPEN',
+  'IN_PROGRESS',
+  'WAITING_USER',
+  'RESOLVED',
+  'CLOSED',
+  'CANCELLED',
+]);
+
+const priorityEnum = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+
+const idParams = z.object({
+  id: z.string().uuid('Invalid ticket ID'),
+});
+
+export const listTicketsSchema = {
+  query: z.object({
+    search: z.string().trim().min(1).max(120).optional(),
+    status: ticketStatusEnum.optional(),
+    priority: priorityEnum.optional(),
+    categoryId: z.string().uuid('Invalid category ID').optional(),
+    technicianId: z.string().uuid('Invalid technician ID').optional(),
+    unassigned: optionalBooleanQuery,
+    sortBy: z.enum(['createdAt', 'updatedAt', 'priority']).default('createdAt'),
+    sortOrder: z.enum(['asc', 'desc']).default('desc'),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(15),
+  }),
+};
+
+export const createTicketSchema = {
+  body: z.object({
+    title: z.string().trim().min(3, 'Title must be at least 3 characters').max(200),
+    description: z.string().trim().min(1, 'Description is required').max(10000),
+    categoryId: z.string().uuid('Invalid category ID'),
+    priority: priorityEnum.default('MEDIUM'),
+  }),
+};
+
+export const getTicketByIdSchema = {
+  params: idParams,
+};
+
+export const updateTicketStatusSchema = {
+  params: idParams,
+  body: z.object({
+    status: ticketStatusEnum,
+  }),
+};
+
+export const updateTicketPrioritySchema = {
+  params: idParams,
+  body: z.object({
+    priority: priorityEnum,
+  }),
+};
+
+export const assignTicketSchema = {
+  params: idParams,
+  body: z.object({
+    technicianId: z.string().uuid('Invalid technician ID').nullable(),
+  }),
+};
+
+export const claimTicketSchema = {
+  params: idParams,
+};
