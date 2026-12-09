@@ -4,7 +4,7 @@ import { auditService } from '../../services/audit.service.js';
 import { generateProtocol } from './protocol.js';
 import { canAccessTicket, validateTransition } from './ticketStateMachine.js';
 
-const USER_PUBLIC_SELECT = {
+export const USER_PUBLIC_SELECT = {
   id: true,
   name: true,
   email: true,

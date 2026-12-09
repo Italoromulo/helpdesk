@@ -9,6 +9,10 @@ import usersRoutes from './modules/users/users.routes.js';
 import departmentsRoutes from './modules/departments/departments.routes.js';
 import categoriesRoutes from './modules/categories/categories.routes.js';
 import ticketsRoutes from './modules/tickets/tickets.routes.js';
+import commentsRoutes from './modules/comments/comments.routes.js';
+import attachmentsRoutes, {
+  ticketAttachmentsRouter,
+} from './modules/attachments/attachments.routes.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -39,6 +43,9 @@ export function createApp() {
   app.use('/api/departments', departmentsRoutes);
   app.use('/api/categories', categoriesRoutes);
   app.use('/api/tickets', ticketsRoutes);
+  app.use('/api/tickets/:id/comments', commentsRoutes);
+  app.use('/api/tickets/:id/attachments', ticketAttachmentsRouter);
+  app.use('/api/attachments', attachmentsRoutes);
 
   app.use(errorHandler);
 

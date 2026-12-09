@@ -1,4 +1,5 @@
 import { ZodError } from 'zod';
+import multer from 'multer';
 import { AppError } from '../errors/AppError.js';
 import { env } from '../config/env.js';
 
@@ -37,6 +38,15 @@ export function errorHandler(err, _req, res, next) {
         code: err.code,
         message: err.message,
         details: err.details ?? null,
+      },
+    });
+  }
+
+  if (err instanceof multer.MulterError || err?.name === 'MulterError') {
+    return res.status(400).json({
+      error: {
+        code: err.code || 'UPLOAD_ERROR',
+        message: err.message || 'File upload error',
       },
     });
   }
