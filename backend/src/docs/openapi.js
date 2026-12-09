@@ -1449,6 +1449,41 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/reports': {
+      get: {
+        tags: ['Reports'],
+        summary: 'Generate filtered analytical report (ADMIN only)',
+        security: bearerAuth,
+        parameters: [
+          { name: 'startDate', in: 'query', schema: { type: 'string' } },
+          { name: 'endDate', in: 'query', schema: { type: 'string' } },
+          { name: 'technicianId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'departmentId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'categoryId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'priority', in: 'query', schema: { type: 'string' } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'slaStatus', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'Report summary, breakdowns, timeline, and tickets' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/reports/export': {
+      get: {
+        tags: ['Reports'],
+        summary: 'Export filtered report as CSV or XLSX (ADMIN only)',
+        security: bearerAuth,
+        parameters: [
+          { name: 'format', in: 'query', schema: { type: 'string', enum: ['csv', 'xlsx'] } },
+        ],
+        responses: {
+          200: { description: 'File download stream' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
   },
 };
 

@@ -15,6 +15,7 @@ import UsersPage from './features/admin/UsersPage.jsx';
 import CategoriesDepartmentsPage from './features/admin/CategoriesDepartmentsPage.jsx';
 import AuditLogsPage from './features/admin/AuditLogsPage.jsx';
 import RatingsPage from './features/admin/RatingsPage.jsx';
+import ReportsPage from './features/admin/ReportsPage.jsx';
 import NotificationsPage from './features/notifications/NotificationsPage.jsx';
 
 function HomeRedirect() {
@@ -46,6 +47,7 @@ export default function App() {
                 <Route path="/admin/users" element={<UsersPage />} />
                 <Route path="/admin/settings" element={<CategoriesDepartmentsPage />} />
                 <Route path="/admin/ratings" element={<RatingsPage />} />
+                <Route path="/admin/reports" element={<ReportsPage />} />
                 <Route path="/admin/audit" element={<AuditLogsPage />} />
                 <Route path="/admin/audit-logs" element={<Navigate to="/admin/audit" replace />} />
               </Route>
