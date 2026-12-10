@@ -289,6 +289,76 @@ export async function seedDatabase(prisma) {
     }
   }
 
+  const demoEmployee = await prisma.user.findFirst({
+    where: { role: 'EMPLOYEE', active: true },
+  });
+
+  const DEFAULT_ASSETS = [
+    {
+      name: 'Notebook Dell Latitude 5440',
+      type: 'NOTEBOOK',
+      assetTag: 'PAT-0001',
+      serialNumber: 'SN-LAT5440-001',
+      manufacturer: 'Dell',
+      model: 'Latitude 5440',
+      status: demoEmployee ? 'IN_USE' : 'IN_STOCK',
+      departmentName: 'Operações',
+      assignedToId: demoEmployee?.id ?? null,
+    },
+    {
+      name: 'Monitor Dell UltraSharp 24"',
+      type: 'MONITOR',
+      assetTag: 'PAT-0002',
+      serialNumber: 'SN-U2422H-002',
+      manufacturer: 'Dell',
+      model: 'U2422H',
+      status: demoEmployee ? 'IN_USE' : 'IN_STOCK',
+      departmentName: 'Operações',
+      assignedToId: demoEmployee?.id ?? null,
+    },
+    {
+      name: 'Impressora Laser HP Pro M404',
+      type: 'PRINTER',
+      assetTag: 'PAT-0003',
+      serialNumber: 'SN-HPM404-003',
+      manufacturer: 'HP',
+      model: 'LaserJet Pro M404dn',
+      status: 'IN_STOCK',
+      departmentName: 'TI',
+      assignedToId: null,
+    },
+  ];
+
+  for (const item of DEFAULT_ASSETS) {
+    const existing = await prisma.asset.findUnique({ where: { assetTag: item.assetTag } });
+    if (!existing) {
+      const created = await prisma.asset.create({
+        data: {
+          name: item.name,
+          type: item.type,
+          assetTag: item.assetTag,
+          serialNumber: item.serialNumber,
+          manufacturer: item.manufacturer,
+          model: item.model,
+          status: item.status,
+          departmentId: item.departmentName ? departmentMap.get(item.departmentName) ?? null : null,
+          assignedToId: item.assignedToId,
+        },
+      });
+      if (authorUser) {
+        await prisma.assetMovement.create({
+          data: {
+            assetId: created.id,
+            actorId: authorUser.id,
+            type: 'CREATED',
+            description: `Ativo ${created.assetTag} cadastrado no inventário inicial`,
+            toValue: created.status,
+          },
+        });
+      }
+    }
+  }
+
   return {
     categories: DEFAULT_CATEGORIES.length,
     departments: DEFAULT_DEPARTMENTS.length,

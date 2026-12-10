@@ -1572,6 +1572,57 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/assets': {
+      get: {
+        tags: ['Assets'],
+        summary: 'List IT assets (EMPLOYEE sees only assigned assets)',
+        security: bearerAuth,
+        parameters: [
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'type', in: 'query', schema: { type: 'string' } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'departmentId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Paginated assets' },
+        },
+      },
+      post: {
+        tags: ['Assets'],
+        summary: 'Register a new IT asset (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        responses: {
+          201: { description: 'Asset created' },
+          403: errorResponse('Forbidden'),
+          409: errorResponse('Duplicate assetTag or serialNumber'),
+        },
+      },
+    },
+    '/api/assets/{id}': {
+      get: {
+        tags: ['Assets'],
+        summary: 'Get asset details, movement history, and linked tickets',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Asset details' },
+          403: errorResponse('Forbidden'),
+          404: errorResponse('Not found'),
+        },
+      },
+      patch: {
+        tags: ['Assets'],
+        summary: 'Update asset and log automatic movement history (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Asset updated' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
   },
 };
 

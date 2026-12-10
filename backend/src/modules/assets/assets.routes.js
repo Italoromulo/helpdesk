@@ -1,0 +1,42 @@
+import { Router } from 'express';
+import { authenticate, requireRole } from '../../middlewares/auth.js';
+import { validate } from '../../middlewares/validate.js';
+import {
+  assetIdParamsSchema,
+  createAssetSchema,
+  listAssetsQuerySchema,
+  updateAssetSchema,
+} from './assets.schemas.js';
+import { assetsController } from './assets.controller.js';
+
+const router = Router();
+
+router.use(authenticate);
+
+router.get(
+  '/',
+  validate({ query: listAssetsQuerySchema }),
+  assetsController.list
+);
+
+router.get(
+  '/:id',
+  validate({ params: assetIdParamsSchema }),
+  assetsController.getById
+);
+
+router.post(
+  '/',
+  requireRole('TECHNICIAN', 'ADMIN'),
+  validate({ body: createAssetSchema }),
+  assetsController.create
+);
+
+router.patch(
+  '/:id',
+  requireRole('TECHNICIAN', 'ADMIN'),
+  validate({ params: assetIdParamsSchema, body: updateAssetSchema }),
+  assetsController.update
+);
+
+export default router;

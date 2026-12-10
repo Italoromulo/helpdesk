@@ -38,6 +38,7 @@ export const createTicketSchema = {
     description: z.string().trim().min(1, 'Description is required').max(10000),
     categoryId: z.string().uuid('Invalid category ID'),
     priority: priorityEnum.default('MEDIUM'),
+    assetId: z.string().uuid('Invalid asset ID').nullable().optional(),
   }),
 };
 

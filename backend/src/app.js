@@ -23,6 +23,7 @@ import notificationsRoutes from './modules/notifications/notifications.routes.js
 import ratingsRoutes, { ticketRatingRouter } from './modules/ratings/ratings.routes.js';
 import reportsRoutes from './modules/reports/reports.routes.js';
 import kbRoutes, { ticketArticlesRouter } from './modules/kb/kb.routes.js';
+import assetsRoutes from './modules/assets/assets.routes.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -62,6 +63,7 @@ export function createApp() {
   app.use('/api/ratings', ratingsRoutes);
   app.use('/api/reports', reportsRoutes);
   app.use('/api/kb', kbRoutes);
+  app.use('/api/assets', assetsRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/audit-logs', auditRoutes);
   app.use('/api/quick-replies', quickRepliesRoutes);

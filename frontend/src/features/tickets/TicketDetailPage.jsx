@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, Lock, MessageSquare, Send, UserCheck } from 'lucide-react';
+import { ArrowLeft, Laptop, Lock, MessageSquare, Send, UserCheck } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
@@ -9,6 +9,9 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Select } from '../../components/ui/Select.jsx';
 import {
+  ASSET_STATUS_LABELS,
+  ASSET_STATUS_VARIANTS,
+  ASSET_TYPE_LABELS,
   PRIORITY_LABELS,
   PRIORITY_VARIANTS,
   ROLE_LABELS,
@@ -602,6 +605,39 @@ export default function TicketDetailPage() {
               </div>
             )}
           </div>
+
+          {ticket.asset ? (
+            <div className="rounded-lg border border-[#E4E5E1] bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Laptop className="h-4 w-4 text-[#0F5C4D]" />
+                  <h3 className="text-sm font-semibold text-[#14171A]">Ativo Associado</h3>
+                </div>
+                <Badge variant={ASSET_STATUS_VARIANTS[ticket.asset.status] || 'default'}>
+                  {ASSET_STATUS_LABELS[ticket.asset.status] || ticket.asset.status}
+                </Badge>
+              </div>
+              <div className="mt-3 space-y-1.5 text-xs">
+                <p className="font-mono font-semibold text-[#0F5C4D]">
+                  {ticket.asset.assetTag}
+                </p>
+                <p className="font-medium text-[#14171A]">{ticket.asset.name}</p>
+                <p className="text-[#57606A]">
+                  {ASSET_TYPE_LABELS[ticket.asset.type] || ticket.asset.type}
+                  {ticket.asset.manufacturer || ticket.asset.model
+                    ? ` • ${[ticket.asset.manufacturer, ticket.asset.model]
+                        .filter(Boolean)
+                        .join(' ')}`
+                    : ''}
+                </p>
+                {ticket.asset.serialNumber ? (
+                  <p className="font-mono text-[#6E7781]">
+                    Série: {ticket.asset.serialNumber}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
           <TicketSlaPanel ticket={ticket} />
 

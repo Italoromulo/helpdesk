@@ -85,6 +85,8 @@ export const AUDIT_ACTION_LABELS = {
   KB_ARTICLE_STATUS_CHANGED: 'Status do artigo alterado',
   KB_ARTICLE_LINKED: 'Artigo vinculado ao chamado',
   KB_ARTICLE_UNLINKED: 'Artigo desvinculado do chamado',
+  ASSET_CREATED: 'Ativo cadastrado',
+  ASSET_UPDATED: 'Ativo atualizado',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -100,6 +102,7 @@ export const AUDIT_ENTITY_LABELS = {
   TicketRating: 'Avaliação CSAT',
   KnowledgeArticle: 'Base de Conhecimento',
   TicketKnowledgeArticle: 'Vínculo Artigo-Chamado',
+  Asset: 'Ativo de TI',
 };
 
 export const SLA_STATUS_LABELS = {
@@ -137,4 +140,38 @@ export const ARTICLE_STATUS_VARIANTS = {
 export const ARTICLE_VISIBILITY_LABELS = {
   PUBLIC: 'Público',
   INTERNAL: 'Interno TI',
+};
+
+export const ASSET_TYPE_LABELS = {
+  DESKTOP: 'Desktop',
+  NOTEBOOK: 'Notebook',
+  MONITOR: 'Monitor',
+  PRINTER: 'Impressora',
+  MOBILE: 'Celular Corporativo',
+  PERIPHERAL: 'Periférico',
+  NETWORK: 'Rede',
+  OTHER: 'Outro',
+};
+
+export const ASSET_STATUS_LABELS = {
+  IN_USE: 'Em uso',
+  IN_STOCK: 'Em estoque',
+  MAINTENANCE: 'Em manutenção',
+  RETIRED: 'Desativado',
+};
+
+export const ASSET_STATUS_VARIANTS = {
+  IN_USE: 'success',
+  IN_STOCK: 'info',
+  MAINTENANCE: 'warning',
+  RETIRED: 'default',
+};
+
+export const ASSET_MOVEMENT_LABELS = {
+  CREATED: 'Cadastro',
+  ASSIGNED: 'Atribuição',
+  UNASSIGNED: 'Desvinculação',
+  DEPARTMENT_CHANGED: 'Troca de departamento',
+  STATUS_CHANGED: 'Alteração de status',
+  UPDATED: 'Atualização cadastral',
 };

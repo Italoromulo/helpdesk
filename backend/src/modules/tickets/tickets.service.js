@@ -158,7 +158,7 @@ export const ticketsService = {
   /**
    * Create a new ticket, generate a unique protocol, and record CREATED history.
    */
-  async create({ title, description, categoryId, priority = 'MEDIUM' }, user) {
+  async create({ title, description, categoryId, priority = 'MEDIUM', assetId = null }, user) {
     const category = await prisma.category.findUnique({
       where: { id: categoryId },
       select: { id: true, active: true },
@@ -166,6 +166,23 @@ export const ticketsService = {
 
     if (!category || !category.active) {
       throw new AppError('Category not found or inactive', 400, 'INVALID_CATEGORY');
+    }
+
+    if (assetId) {
+      const asset = await prisma.asset.findUnique({
+        where: { id: assetId },
+        select: { id: true, assignedToId: true },
+      });
+      if (!asset) {
+        throw new AppError('Ativo não encontrado.', 404, 'ASSET_NOT_FOUND');
+      }
+      if (user.role === 'EMPLOYEE' && asset.assignedToId !== user.id) {
+        throw new AppError(
+          'Você só pode vincular ativos atribuídos ao seu usuário.',
+          403,
+          'FORBIDDEN'
+        );
+      }
     }
 
     const created = await prisma.$transaction(async (tx) => {
@@ -181,12 +198,24 @@ export const ticketsService = {
           categoryId,
           priority,
           requesterId: user.id,
+          assetId: assetId || null,
           status: 'OPEN',
           createdAt: now,
           firstResponseDueAt: deadlines.firstResponseDueAt,
           resolutionDueAt: deadlines.resolutionDueAt,
         },
-        include: TICKET_SUMMARY_INCLUDE,
+        include: {
+          ...TICKET_SUMMARY_INCLUDE,
+          asset: {
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              assetTag: true,
+              status: true,
+            },
+          },
+        },
       });
 
       await tx.ticketHistory.create({
@@ -259,6 +288,19 @@ export const ticketsService = {
         },
         slaBreaches: {
           orderBy: { detectedAt: 'desc' },
+        },
+        asset: {
+          select: {
+            id: true,
+            name: true,
+            type: true,
+            assetTag: true,
+            serialNumber: true,
+            manufacturer: true,
+            model: true,
+            status: true,
+            warrantyUntil: true,
+          },
         },
         ratings: {
           orderBy: { resolutionCycle: 'asc' },

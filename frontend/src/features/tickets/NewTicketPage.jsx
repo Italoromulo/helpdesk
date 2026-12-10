@@ -24,6 +24,8 @@ export default function NewTicketPage() {
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [priority, setPriority] = useState('MEDIUM');
+  const [assetId, setAssetId] = useState('');
+  const [assets, setAssets] = useState([]);
   const [description, setDescription] = useState('');
   const [files, setFiles] = useState([]);
 
@@ -95,6 +97,15 @@ export default function NewTicketPage() {
     }
 
     loadCategories();
+    apiClient
+      .get('/assets?limit=50')
+      .then((res) => {
+        if (!active) return;
+        setAssets(res?.data || []);
+      })
+      .catch(() => {
+        // non-critical
+      });
     return () => {
       active = false;
     };
@@ -157,6 +168,7 @@ export default function NewTicketPage() {
         categoryId,
         priority,
         description: description.trim(),
+        ...(assetId ? { assetId } : {}),
       });
 
       const createdTicket = res?.ticket;
@@ -250,6 +262,20 @@ export default function NewTicketPage() {
             options={PRIORITY_OPTIONS}
           />
         </div>
+
+        {assets.length > 0 && (
+          <Select
+            label="Equipamento / Ativo relacionado (opcional)"
+            name="assetId"
+            value={assetId}
+            onChange={(e) => setAssetId(e.target.value)}
+            placeholder="Nenhum equipamento selecionado"
+            options={assets.map((asset) => ({
+              value: asset.id,
+              label: `${asset.assetTag} — ${asset.name}`,
+            }))}
+          />
+        )}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="ticket-description" className="text-[13px] font-medium text-[#14171A]">
