@@ -29,11 +29,11 @@ async function ensureDepartmentExists(departmentId) {
 
   const department = await prisma.department.findUnique({
     where: { id: departmentId },
-    select: { id: true },
+    select: { id: true, active: true },
   });
 
-  if (!department) {
-    throw new AppError('Department not found', 400, 'INVALID_DEPARTMENT');
+  if (!department || !department.active) {
+    throw new AppError('Department not found or inactive', 400, 'INVALID_DEPARTMENT');
   }
 }
 
@@ -181,11 +181,29 @@ export const usersService = {
   async update(id, data, actorId, meta = {}) {
     const existing = await prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true },
+      select: { id: true, email: true, role: true, active: true },
     });
 
     if (!existing) {
       throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+
+    if (
+      existing.role === 'ADMIN' &&
+      existing.active &&
+      data.role !== undefined &&
+      data.role !== 'ADMIN'
+    ) {
+      const otherActiveAdmins = await prisma.user.count({
+        where: { role: 'ADMIN', active: true, id: { not: id } },
+      });
+      if (otherActiveAdmins === 0) {
+        throw new AppError(
+          'Cannot demote the last active administrator',
+          400,
+          'LAST_ADMIN_PROTECTED'
+        );
+      }
     }
 
     if (data.email !== undefined && data.email !== existing.email) {
@@ -245,6 +263,19 @@ export const usersService = {
 
     if (!existing) {
       throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+
+    if (!active && existing.role === 'ADMIN' && existing.active) {
+      const otherActiveAdmins = await prisma.user.count({
+        where: { role: 'ADMIN', active: true, id: { not: id } },
+      });
+      if (otherActiveAdmins === 0) {
+        throw new AppError(
+          'Cannot deactivate the last active administrator',
+          400,
+          'LAST_ADMIN_PROTECTED'
+        );
+      }
     }
 
     const now = new Date();

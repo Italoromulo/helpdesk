@@ -55,8 +55,8 @@ export const authService = {
 
     if (departmentId) {
       const department = await prisma.department.findUnique({ where: { id: departmentId } });
-      if (!department) {
-        throw new AppError('Department not found', 400, 'INVALID_DEPARTMENT');
+      if (!department || !department.active) {
+        throw new AppError('Department not found or inactive', 400, 'INVALID_DEPARTMENT');
       }
     }
 

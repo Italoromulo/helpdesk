@@ -37,7 +37,12 @@ router.post(
   validate(forgotPasswordSchema),
   authController.forgotPassword
 );
-router.post('/reset-password', validate(resetPasswordSchema), authController.resetPassword);
+router.post(
+  '/reset-password',
+  authLimiter,
+  validate(resetPasswordSchema),
+  authController.resetPassword
+);
 router.get('/me', authenticate, authController.me);
 
 export default router;

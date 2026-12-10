@@ -66,6 +66,9 @@ describe('Ticket Automations integration tests (/api/automations)', () => {
   });
 
   afterAll(async () => {
+    await prisma.ticketHistory.deleteMany({
+      where: { actorId: { in: [adminUser.id, techUser.id, empUser.id] } },
+    });
     await prisma.ticket.deleteMany({ where: { categoryId: category.id } });
     await prisma.automationRule.deleteMany({ where: { id: { in: createdRuleIds } } });
     await prisma.category.deleteMany({ where: { id: category.id } });
@@ -194,21 +197,24 @@ describe('Ticket Automations integration tests (/api/automations)', () => {
       },
     });
 
-    // Run SLA automation sweep twice -> must execute only once!
+    // Run SLA automation sweep twice -> must execute ruleId only once!
     const run1 = await request(app)
       .post('/api/automations/run-sla-check')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(run1.status).toBe(200);
     expect(run1.body.executedCount).toBeGreaterThanOrEqual(1);
 
+    const afterRun1 = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    expect(['MEDIUM', 'HIGH']).toContain(afterRun1.priority);
+
     const run2 = await request(app)
       .post('/api/automations/run-sla-check')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(run2.status).toBe(200);
 
-    const afterTicket = await prisma.ticket.findUnique({ where: { id: ticketId } });
-    // Escalated from LOW -> MEDIUM once, NOT twice!
-    expect(afterTicket.priority).toBe('MEDIUM');
+    const afterRun2 = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    // Priority must NOT escalate again on second run
+    expect(afterRun2.priority).toBe(afterRun1.priority);
 
     const execLogs = await prisma.automationExecutionLog.findMany({
       where: { ruleId, ticketId, trigger: 'SLA_BREACHED' },

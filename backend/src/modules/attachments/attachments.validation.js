@@ -55,6 +55,10 @@ export function validateUploadedFile(file) {
     throw new AppError('Invalid uploaded file', 400, 'INVALID_FILE');
   }
 
+  if (file.size === 0 || file.buffer.length === 0) {
+    throw new AppError('Empty files are not allowed', 400, 'EMPTY_FILE');
+  }
+
   if (file.size > MAX_FILE_SIZE_BYTES) {
     throw new AppError('File exceeds maximum allowed size of 5MB', 400, 'FILE_TOO_LARGE');
   }

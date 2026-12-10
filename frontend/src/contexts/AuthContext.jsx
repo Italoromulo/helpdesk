@@ -3,6 +3,19 @@ import { apiClient } from '../api/client.js';
 
 const AuthContext = createContext(null);
 
+let inFlightBootstrap = null;
+
+function requestBootstrapRefresh() {
+  if (!inFlightBootstrap) {
+    inFlightBootstrap = apiClient.post('/auth/refresh').finally(() => {
+      setTimeout(() => {
+        inFlightBootstrap = null;
+      }, 100);
+    });
+  }
+  return inFlightBootstrap;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -40,7 +53,7 @@ export function AuthProvider({ children }) {
 
     async function bootstrap() {
       try {
-        const data = await apiClient.post('/auth/refresh');
+        const data = await requestBootstrapRefresh();
         if (!active) return;
         if (data?.accessToken) {
           apiClient.setAccessToken(data.accessToken);

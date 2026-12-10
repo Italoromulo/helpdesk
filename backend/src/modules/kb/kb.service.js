@@ -60,12 +60,27 @@ export const kbService = {
     if (tag) where.tags = { has: tag.toLowerCase() };
 
     if (search) {
-      where.OR = [
+      const tokens = search
+        .trim()
+        .split(/\s+/)
+        .map((t) => t.replace(/[^\p{L}\p{N}-]/gu, ''))
+        .filter((t) => t.length >= 3);
+
+      const orConditions = [
         { title: { contains: search, mode: 'insensitive' } },
         { summary: { contains: search, mode: 'insensitive' } },
         { content: { contains: search, mode: 'insensitive' } },
         { tags: { has: search.toLowerCase() } },
       ];
+
+      for (const token of tokens.slice(0, 5)) {
+        orConditions.push(
+          { title: { contains: token, mode: 'insensitive' } },
+          { tags: { has: token.toLowerCase() } }
+        );
+      }
+
+      where.OR = orConditions;
     }
 
     const skip = (page - 1) * limit;

@@ -3,7 +3,13 @@ import { AppError } from '../../errors/AppError.js';
 import { auditService } from '../../services/audit.service.js';
 import { slaService } from '../sla/sla.service.js';
 import { notificationsService } from '../notifications/notifications.service.js';
-import { USER_PUBLIC_SELECT } from '../tickets/tickets.service.js';
+
+const TECH_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+};
 
 const NEXT_PRIORITY = {
   LOW: 'MEDIUM',
@@ -14,7 +20,7 @@ const NEXT_PRIORITY = {
 
 const RULE_INCLUDE = {
   conditionCategory: { select: { id: true, name: true } },
-  actionTechnician: { select: USER_PUBLIC_SELECT },
+  actionTechnician: { select: TECH_SELECT },
   _count: { select: { executions: true } },
 };
 
@@ -399,7 +405,7 @@ export const automationsService = {
   async runForTicket(ticketId, trigger, actorId) {
     const rules = await prisma.automationRule.findMany({
       where: { active: true, trigger },
-      include: { actionTechnician: { select: USER_PUBLIC_SELECT } },
+      include: { actionTechnician: { select: TECH_SELECT } },
       orderBy: [{ priorityOrder: 'asc' }, { createdAt: 'asc' }],
     });
     if (rules.length === 0) return 0;
@@ -422,7 +428,7 @@ export const automationsService = {
         active: true,
         trigger: { in: ['SLA_AT_RISK', 'SLA_BREACHED'] },
       },
-      include: { actionTechnician: { select: USER_PUBLIC_SELECT } },
+      include: { actionTechnician: { select: TECH_SELECT } },
       orderBy: [{ priorityOrder: 'asc' }, { createdAt: 'asc' }],
     });
 
