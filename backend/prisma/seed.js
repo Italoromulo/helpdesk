@@ -359,6 +359,42 @@ export async function seedDatabase(prisma) {
     }
   }
 
+  const DEFAULT_AUTOMATION_RULES = [
+    {
+      name: 'Alerta automático para chamados críticos',
+      description: 'Notifica todos os administradores sempre que um chamado Crítico é aberto.',
+      trigger: 'TICKET_CREATED',
+      conditionPriority: 'CRITICAL',
+      actionType: 'NOTIFY_ADMINS',
+      priorityOrder: 10,
+    },
+    {
+      name: 'Escalonamento automático de SLA violado',
+      description: 'Eleva a prioridade e notifica responsáveis quando o prazo de SLA é ultrapassado.',
+      trigger: 'SLA_BREACHED',
+      conditionPriority: null,
+      actionType: 'ESCALATE_PRIORITY',
+      priorityOrder: 20,
+    },
+  ];
+
+  for (const rule of DEFAULT_AUTOMATION_RULES) {
+    const existing = await prisma.automationRule.findFirst({ where: { name: rule.name } });
+    if (!existing) {
+      await prisma.automationRule.create({
+        data: {
+          name: rule.name,
+          description: rule.description,
+          active: true,
+          trigger: rule.trigger,
+          conditionPriority: rule.conditionPriority,
+          actionType: rule.actionType,
+          priorityOrder: rule.priorityOrder,
+        },
+      });
+    }
+  }
+
   return {
     categories: DEFAULT_CATEGORIES.length,
     departments: DEFAULT_DEPARTMENTS.length,

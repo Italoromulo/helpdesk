@@ -1652,6 +1652,68 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/automations': {
+      get: {
+        tags: ['Automations'],
+        summary: 'List automation rules (ADMIN only)',
+        security: bearerAuth,
+        responses: {
+          200: { description: 'Automation rules list' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+      post: {
+        tags: ['Automations'],
+        summary: 'Create automation rule (ADMIN only)',
+        security: bearerAuth,
+        responses: {
+          201: { description: 'Rule created' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/automations/{id}': {
+      patch: {
+        tags: ['Automations'],
+        summary: 'Update or toggle automation rule (ADMIN only)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Rule updated' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+      delete: {
+        tags: ['Automations'],
+        summary: 'Delete automation rule (ADMIN only)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Rule deleted' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/automations/executions': {
+      get: {
+        tags: ['Automations'],
+        summary: 'List recent automation execution logs (ADMIN only)',
+        security: bearerAuth,
+        responses: {
+          200: { description: 'Execution logs' },
+        },
+      },
+    },
+    '/api/automations/run-sla-check': {
+      post: {
+        tags: ['Automations'],
+        summary: 'Run SLA automation sweep on open tickets (ADMIN only)',
+        security: bearerAuth,
+        responses: {
+          200: { description: 'Sweep summary' },
+        },
+      },
+    },
   },
 };
 

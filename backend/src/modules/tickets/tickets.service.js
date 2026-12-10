@@ -3,6 +3,7 @@ import { AppError } from '../../errors/AppError.js';
 import { auditService } from '../../services/audit.service.js';
 import { slaService } from '../sla/sla.service.js';
 import { notificationsService } from '../notifications/notifications.service.js';
+import { automationsService } from '../automations/automations.service.js';
 import { generateProtocol } from './protocol.js';
 import { canAccessTicket, validateTransition } from './ticketStateMachine.js';
 
@@ -233,6 +234,7 @@ export const ticketsService = {
     });
 
     await notificationsService.notifyAdminsTicketCreated(created, user.id);
+    await automationsService.runForTicket(created.id, 'TICKET_CREATED', user.id);
     return created;
   },
 

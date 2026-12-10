@@ -85,6 +85,19 @@ enum TicketRelationType {
   DUPLICATE_OF
 }
 
+enum AutomationTrigger {
+  TICKET_CREATED
+  SLA_AT_RISK
+  SLA_BREACHED
+}
+
+enum AutomationActionType {
+  ASSIGN_TECHNICIAN
+  SET_PRIORITY
+  NOTIFY_ADMINS
+  ESCALATE_PRIORITY
+}
+
 enum SlaBreachType {
   FIRST_RESPONSE_BREACH
   RESOLUTION_BREACH
@@ -146,6 +159,7 @@ model User {
   assignedAssets         Asset[]                   @relation("AssetAssignee")
   assetMovements         AssetMovement[]
   createdTicketRelations TicketRelation[]          @relation("TicketRelationCreator")
+  automationRules        AutomationRule[]          @relation("AutomationActionTechnician")
 }
 
 model RefreshToken {
@@ -185,6 +199,7 @@ model Category {
   tickets      Ticket[]
   quickReplies QuickReply[]
   articles     KnowledgeArticle[]
+  automationRules AutomationRule[]
 }
 
 model QuickReply {
@@ -239,6 +254,7 @@ model Ticket {
   linkedArticles TicketKnowledgeArticle[]
   outgoingRelations TicketRelation[] @relation("TicketRelationSource")
   incomingRelations TicketRelation[] @relation("TicketRelationTarget")
+  automationLogs    AutomationExecutionLog[]
 
   @@index([status])
   @@index([priority])
@@ -513,4 +529,44 @@ model AuditLog {
   @@index([actorId])
   @@index([entityType])
   @@index([createdAt])
+}
+
+model AutomationRule {
+  id                  String               @id @default(uuid()) @db.Uuid
+  name                String
+  description         String?
+  active              Boolean              @default(true)
+  trigger             AutomationTrigger
+  conditionCategoryId String?              @db.Uuid
+  conditionPriority   Priority?
+  conditionKeyword    String?
+  actionType          AutomationActionType
+  actionTechnicianId  String?              @db.Uuid
+  actionPriority      Priority?
+  priorityOrder       Int                  @default(100)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  conditionCategory Category?                @relation(fields: [conditionCategoryId], references: [id], onDelete: SetNull)
+  actionTechnician  User?                    @relation("AutomationActionTechnician", fields: [actionTechnicianId], references: [id], onDelete: SetNull)
+  executions        AutomationExecutionLog[]
+
+  @@index([active, trigger])
+}
+
+model AutomationExecutionLog {
+  id         String            @id @default(uuid()) @db.Uuid
+  ruleId     String            @db.Uuid
+  ticketId   String            @db.Uuid
+  trigger    AutomationTrigger
+  status     String            @default("EXECUTED")
+  details    String?
+  executedAt DateTime          @default(now())
+
+  rule   AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  ticket Ticket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@unique([ruleId, ticketId, trigger])
+  @@index([ticketId])
+  @@index([executedAt])
 }

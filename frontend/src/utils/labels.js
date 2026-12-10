@@ -89,6 +89,9 @@ export const AUDIT_ACTION_LABELS = {
   ASSET_UPDATED: 'Ativo atualizado',
   TICKET_RELATION_ADDED: 'Chamado relacionado/duplicado vinculado',
   TICKET_RELATION_REMOVED: 'Vínculo entre chamados removido',
+  AUTOMATION_RULE_CREATED: 'Regra de automação criada',
+  AUTOMATION_RULE_UPDATED: 'Regra de automação atualizada',
+  AUTOMATION_RULE_DELETED: 'Regra de automação removida',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -105,6 +108,7 @@ export const AUDIT_ENTITY_LABELS = {
   KnowledgeArticle: 'Base de Conhecimento',
   TicketKnowledgeArticle: 'Vínculo Artigo-Chamado',
   Asset: 'Ativo de TI',
+  AutomationRule: 'Regra de Automação',
 };
 
 export const SLA_STATUS_LABELS = {
@@ -181,4 +185,17 @@ export const ASSET_MOVEMENT_LABELS = {
 export const TICKET_RELATION_LABELS = {
   RELATED: 'Relacionado',
   DUPLICATE_OF: 'Duplicado de',
+};
+
+export const AUTOMATION_TRIGGER_LABELS = {
+  TICKET_CREATED: 'Ao criar chamado',
+  SLA_AT_RISK: 'SLA próximo do vencimento',
+  SLA_BREACHED: 'SLA violado',
+};
+
+export const AUTOMATION_ACTION_LABELS = {
+  ASSIGN_TECHNICIAN: 'Atribuir técnico',
+  SET_PRIORITY: 'Definir prioridade',
+  NOTIFY_ADMINS: 'Alertar administradores',
+  ESCALATE_PRIORITY: 'Escalonar prioridade e alertar',
 };

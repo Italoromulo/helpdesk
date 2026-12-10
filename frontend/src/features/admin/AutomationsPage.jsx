@@ -1,0 +1,471 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Play,
+  Plus,
+  Trash2,
+  Zap,
+} from 'lucide-react';
+import { apiClient } from '../../api/client.js';
+import { Alert } from '../../components/ui/Alert.jsx';
+import { Badge } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { EmptyState } from '../../components/ui/EmptyState.jsx';
+import { Input } from '../../components/ui/Input.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
+import { Select } from '../../components/ui/Select.jsx';
+import {
+  AUTOMATION_ACTION_LABELS,
+  AUTOMATION_TRIGGER_LABELS,
+  PRIORITY_LABELS,
+} from '../../utils/labels.js';
+import { formatDateTime } from '../tickets/ticketUtils.js';
+
+const EMPTY_FORM = {
+  name: '',
+  description: '',
+  trigger: 'TICKET_CREATED',
+  conditionCategoryId: '',
+  conditionPriority: '',
+  conditionKeyword: '',
+  actionType: 'ASSIGN_TECHNICIAN',
+  actionTechnicianId: '',
+  actionPriority: 'HIGH',
+  priorityOrder: 100,
+};
+
+export default function AutomationsPage() {
+  const [rules, setRules] = useState([]);
+  const [executions, setExecutions] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [technicians, setTechnicians] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [sweepNotice, setSweepNotice] = useState('');
+  const [sweeping, setSweeping] = useState(false);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [rulesRes, execRes, catRes, usersRes] = await Promise.all([
+        apiClient.get('/automations'),
+        apiClient.get('/automations/executions?limit=25'),
+        apiClient.get('/categories'),
+        apiClient.get('/users?limit=100'),
+      ]);
+      setRules(rulesRes?.data || []);
+      setExecutions(execRes?.data || []);
+      setCategories((catRes?.data || []).filter((c) => c.active !== false));
+      setTechnicians(
+        (usersRes?.data || []).filter(
+          (u) => u.active !== false && u.role === 'TECHNICIAN'
+        )
+      );
+    } catch (err) {
+      setError(err?.message || 'Não foi possível carregar as automações.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleToggleActive = async (rule) => {
+    try {
+      await apiClient.patch(`/automations/${rule.id}`, { active: !rule.active });
+      await loadData();
+    } catch (err) {
+      setError(err?.message || 'Não foi possível alterar o status da regra.');
+    }
+  };
+
+  const handleDelete = async (ruleId) => {
+    try {
+      await apiClient.delete(`/automations/${ruleId}`);
+      await loadData();
+    } catch (err) {
+      setError(err?.message || 'Não foi possível remover a regra.');
+    }
+  };
+
+  const handleRunSlaSweep = async () => {
+    setSweeping(true);
+    setSweepNotice('');
+    setError('');
+    try {
+      const res = await apiClient.post('/automations/run-sla-check', {});
+      setSweepNotice(
+        `Verificação concluída: ${res?.checkedCount ?? 0} chamado(s) analisado(s), ${res?.executedCount ?? 0} ação(ões) executada(s).`
+      );
+      await loadData();
+    } catch (err) {
+      setError(err?.message || 'Não foi possível executar a verificação de SLA.');
+    } finally {
+      setSweeping(false);
+    }
+  };
+
+  const handleCreateRule = async (event) => {
+    event.preventDefault();
+    setFormError('');
+    if (form.name.trim().length < 3) {
+      setFormError('Informe um nome com pelo menos 3 caracteres.');
+      return;
+    }
+
+    const payload = {
+      name: form.name.trim(),
+      description: form.description.trim() || null,
+      trigger: form.trigger,
+      conditionCategoryId: form.conditionCategoryId || null,
+      conditionPriority: form.conditionPriority || null,
+      conditionKeyword: form.conditionKeyword.trim() || null,
+      actionType: form.actionType,
+      actionTechnicianId:
+        form.actionType === 'ASSIGN_TECHNICIAN' ? form.actionTechnicianId || null : null,
+      actionPriority:
+        form.actionType === 'SET_PRIORITY' ? form.actionPriority || 'HIGH' : null,
+      priorityOrder: Number(form.priorityOrder) || 100,
+    };
+
+    setSaving(true);
+    try {
+      await apiClient.post('/automations', payload);
+      setModalOpen(false);
+      setForm(EMPTY_FORM);
+      await loadData();
+    } catch (err) {
+      setFormError(err?.message || 'Não foi possível criar a regra.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-lg border border-[#E4E5E1] bg-white p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-[#14171A]">
+              Regras de Automação e Escalonamento
+            </h2>
+            <p className="mt-1 text-sm text-[#57606A]">
+              Automatize atribuições, alterações de prioridade e alertas de SLA com proteção contra execuções duplicadas.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={sweeping}
+              onClick={handleRunSlaSweep}
+            >
+              <Play className="h-4 w-4" />
+              {sweeping ? 'Verificando...' : 'Verificar SLA agora'}
+            </Button>
+            <Button type="button" onClick={() => setModalOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Nova regra
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {error ? <Alert variant="danger">{error}</Alert> : null}
+      {sweepNotice ? <Alert variant="success">{sweepNotice}</Alert> : null}
+
+      {loading ? (
+        <div className="h-48 animate-pulse rounded-lg border border-[#E4E5E1] bg-white" />
+      ) : rules.length === 0 ? (
+        <EmptyState
+          icon={Zap}
+          title="Nenhuma regra configurada"
+          description="Crie regras para atribuir chamados automaticamente ou escalonar SLAs violados."
+        />
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-[#E4E5E1] bg-white">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-[#E4E5E1] text-sm">
+              <thead className="bg-[#F6F7F5] text-left text-xs font-semibold uppercase tracking-wider text-[#57606A]">
+                <tr>
+                  <th className="px-4 py-3">Regra</th>
+                  <th className="px-4 py-3">Gatilho</th>
+                  <th className="px-4 py-3">Condições</th>
+                  <th className="px-4 py-3">Ação</th>
+                  <th className="px-4 py-3">Execuções</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E5E1]">
+                {rules.map((rule) => (
+                  <tr key={rule.id} className="hover:bg-[#F6F7F5]/60">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-[#14171A]">{rule.name}</p>
+                      {rule.description ? (
+                        <p className="text-xs text-[#6E7781]">{rule.description}</p>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant="neutral">
+                        {AUTOMATION_TRIGGER_LABELS[rule.trigger] || rule.trigger}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#57606A]">
+                      {[
+                        rule.conditionCategory?.name && `Cat: ${rule.conditionCategory.name}`,
+                        rule.conditionPriority &&
+                          `Prio: ${PRIORITY_LABELS[rule.conditionPriority] || rule.conditionPriority}`,
+                        rule.conditionKeyword && `Texto: "${rule.conditionKeyword}"`,
+                      ]
+                        .filter(Boolean)
+                        .join(' • ') || 'Todos os chamados'}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#14171A]">
+                      <span className="font-medium">
+                        {AUTOMATION_ACTION_LABELS[rule.actionType] || rule.actionType}
+                      </span>
+                      {rule.actionTechnician?.name ? (
+                        <span className="block text-[#6E7781]">
+                          → {rule.actionTechnician.name}
+                        </span>
+                      ) : rule.actionType === 'ASSIGN_TECHNICIAN' ? (
+                        <span className="block text-[#6E7781]">
+                          → Balanceamento automático
+                        </span>
+                      ) : null}
+                      {rule.actionPriority ? (
+                        <span className="block text-[#6E7781]">
+                          → {PRIORITY_LABELS[rule.actionPriority] || rule.actionPriority}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-[#57606A]">
+                      {rule._count?.executions || 0}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant={rule.active ? 'success' : 'default'}>
+                        {rule.active ? 'Ativa' : 'Inativa'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => handleToggleActive(rule)}
+                        >
+                          {rule.active ? 'Pausar' : 'Ativar'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Remover ${rule.name}`}
+                          onClick={() => handleDelete(rule.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-[#B42318]" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <section className="rounded-lg border border-[#E4E5E1] bg-white p-5">
+        <h3 className="text-sm font-semibold text-[#14171A]">
+          Histórico recente de execuções
+        </h3>
+        {executions.length === 0 ? (
+          <p className="mt-2 text-xs text-[#6E7781]">
+            Nenhuma execução automática registrada até o momento.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-[#E4E5E1]">
+            {executions.map((log) => (
+              <li
+                key={log.id}
+                className="flex flex-col gap-1 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <span className="font-semibold text-[#14171A]">
+                    {log.rule?.name || 'Regra'}
+                  </span>{' '}
+                  •{' '}
+                  {log.ticket ? (
+                    <Link
+                      to={`/tickets/${log.ticket.id}`}
+                      className="font-mono text-[#0F5C4D] hover:underline"
+                    >
+                      {log.ticket.protocol}
+                    </Link>
+                  ) : null}
+                  {log.details ? (
+                    <p className="mt-0.5 text-[#57606A]">{log.details}</p>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={log.status === 'EXECUTED' ? 'success' : 'neutral'}>
+                    {log.status === 'EXECUTED' ? 'Executada' : 'Ignorada'}
+                  </Badge>
+                  <span className="text-[#6E7781]">{formatDateTime(log.executedAt)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Nova regra de automação"
+        size="lg"
+      >
+        <form onSubmit={handleCreateRule} className="space-y-4">
+          {formError ? <Alert variant="danger">{formError}</Alert> : null}
+
+          <Input
+            label="Nome da regra"
+            value={form.name}
+            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+            placeholder="Ex.: Atribuir chamados de Rede automaticamente"
+            required
+          />
+
+          <Input
+            label="Descrição (opcional)"
+            value={form.description}
+            onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+          />
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select
+              label="Gatilho"
+              value={form.trigger}
+              onChange={(e) => setForm((p) => ({ ...p, trigger: e.target.value }))}
+            >
+              {Object.entries(AUTOMATION_TRIGGER_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              label="Ação"
+              value={form.actionType}
+              onChange={(e) => setForm((p) => ({ ...p, actionType: e.target.value }))}
+            >
+              {Object.entries(AUTOMATION_ACTION_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Select
+              label="Condição: Categoria"
+              value={form.conditionCategoryId}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, conditionCategoryId: e.target.value }))
+              }
+            >
+              <option value="">Qualquer categoria</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              label="Condição: Prioridade"
+              value={form.conditionPriority}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, conditionPriority: e.target.value }))
+              }
+            >
+              <option value="">Qualquer prioridade</option>
+              {Object.entries(PRIORITY_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+
+            <Input
+              label="Palavra-chave (opcional)"
+              value={form.conditionKeyword}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, conditionKeyword: e.target.value }))
+              }
+              placeholder="Ex.: servidor, vpn"
+            />
+          </div>
+
+          {form.actionType === 'ASSIGN_TECHNICIAN' ? (
+            <Select
+              label="Técnico destino"
+              value={form.actionTechnicianId}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, actionTechnicianId: e.target.value }))
+              }
+            >
+              <option value="">Balanceamento automático (menor carga)</option>
+              {technicians.map((tech) => (
+                <option key={tech.id} value={tech.id}>
+                  {tech.name} ({tech.email})
+                </option>
+              ))}
+            </Select>
+          ) : null}
+
+          {form.actionType === 'SET_PRIORITY' ? (
+            <Select
+              label="Nova prioridade"
+              value={form.actionPriority}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, actionPriority: e.target.value }))
+              }
+            >
+              {Object.entries(PRIORITY_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+
+          <div className="flex justify-end gap-2 border-t border-[#E4E5E1] pt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setModalOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Salvando...' : 'Criar regra'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
