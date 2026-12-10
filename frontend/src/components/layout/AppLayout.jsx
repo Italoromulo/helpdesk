@@ -12,6 +12,7 @@ import {
   X,
   Headset,
   Bell,
+  BookOpen,
   Star,
   BarChart3,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ function getPageContext(pathname) {
   if (pathname.startsWith('/tickets/new')) return 'Abertura de Chamado';
   if (pathname.startsWith('/tickets/')) return 'Detalhe do Chamado';
   if (pathname.startsWith('/tickets')) return 'Central de Chamados';
+  if (pathname.startsWith('/kb')) return 'Base de Conhecimento';
   if (pathname.startsWith('/notifications')) return 'Notificações';
   if (pathname.startsWith('/admin/dashboard')) return 'Painel Executivo';
   if (pathname.startsWith('/admin/users')) return 'Usuários e Técnicos';
@@ -56,6 +58,11 @@ export function AppLayout({ children }) {
       to: '/tickets/new',
       label: 'Novo Chamado',
       icon: Plus,
+    },
+    {
+      to: '/kb',
+      label: 'Base de Conhecimento',
+      icon: BookOpen,
     },
     {
       to: '/notifications',

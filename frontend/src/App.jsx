@@ -17,6 +17,7 @@ import AuditLogsPage from './features/admin/AuditLogsPage.jsx';
 import RatingsPage from './features/admin/RatingsPage.jsx';
 import ReportsPage from './features/admin/ReportsPage.jsx';
 import NotificationsPage from './features/notifications/NotificationsPage.jsx';
+import KnowledgeBasePage from './features/kb/KnowledgeBasePage.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -39,6 +40,7 @@ export default function App() {
               <Route path="/tickets" element={<TicketListPage />} />
               <Route path="/tickets/new" element={<NewTicketPage />} />
               <Route path="/tickets/:id" element={<TicketDetailPage />} />
+              <Route path="/kb" element={<KnowledgeBasePage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
 

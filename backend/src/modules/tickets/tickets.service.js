@@ -268,6 +268,21 @@ export const ticketsService = {
             },
           },
         },
+        linkedArticles: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            article: {
+              include: {
+                category: {
+                  select: { id: true, name: true },
+                },
+                author: {
+                  select: USER_PUBLIC_SELECT,
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -284,6 +299,14 @@ export const ticketsService = {
       (user.role === 'TECHNICIAN' && ticket.technicianId !== user.id)
     ) {
       ticket.comments = ticket.comments.filter((comment) => !comment.isInternal);
+    }
+
+    if (user.role === 'EMPLOYEE' && ticket.linkedArticles) {
+      ticket.linkedArticles = ticket.linkedArticles.filter(
+        (link) =>
+          link.article?.status === 'PUBLISHED' &&
+          link.article?.visibility === 'PUBLIC'
+      );
     }
 
     const now = new Date();

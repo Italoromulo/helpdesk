@@ -42,6 +42,17 @@ enum TicketAction {
   CANCELLED
 }
 
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ArticleVisibility {
+  PUBLIC
+  INTERNAL
+}
+
 enum SlaBreachType {
   FIRST_RESPONSE_BREACH
   RESOLUTION_BREACH
@@ -97,6 +108,8 @@ model User {
   notificationPreference NotificationPreference?
   submittedRatings       TicketRating[]          @relation("RatingRequester")
   receivedRatings        TicketRating[]          @relation("RatingTechnician")
+  authoredArticles       KnowledgeArticle[]      @relation("ArticleAuthor")
+  linkedTicketArticles   TicketKnowledgeArticle[]
 }
 
 model RefreshToken {
@@ -135,6 +148,7 @@ model Category {
 
   tickets      Ticket[]
   quickReplies QuickReply[]
+  articles     KnowledgeArticle[]
 }
 
 model QuickReply {
@@ -184,6 +198,7 @@ model Ticket {
   slaBreaches   SlaBreachLog[]
   notifications Notification[]
   ratings       TicketRating[]
+  linkedArticles TicketKnowledgeArticle[]
 
   @@index([status])
   @@index([priority])
@@ -286,6 +301,47 @@ model TicketRating {
   @@index([technicianId])
   @@index([score])
   @@index([createdAt])
+}
+
+model KnowledgeArticle {
+  id          String            @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String            @unique
+  summary     String?
+  content     String            @db.Text
+  categoryId  String?           @db.Uuid
+  tags        String[]          @default([])
+  status      ArticleStatus     @default(DRAFT)
+  visibility  ArticleVisibility @default(PUBLIC)
+  authorId    String            @db.Uuid
+  viewCount   Int               @default(0)
+  publishedAt DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  category Category?                @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author   User                     @relation("ArticleAuthor", fields: [authorId], references: [id])
+  tickets  TicketKnowledgeArticle[]
+
+  @@index([status])
+  @@index([visibility])
+  @@index([categoryId])
+}
+
+model TicketKnowledgeArticle {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @db.Uuid
+  articleId  String   @db.Uuid
+  linkedById String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  ticket   Ticket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  article  KnowledgeArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  linkedBy User             @relation(fields: [linkedById], references: [id])
+
+  @@unique([ticketId, articleId])
+  @@index([ticketId])
+  @@index([articleId])
 }
 
 model TicketComment {

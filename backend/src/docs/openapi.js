@@ -1484,6 +1484,94 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/kb/articles': {
+      get: {
+        tags: ['Knowledge Base'],
+        summary: 'List knowledge base articles (RBAC-filtered)',
+        security: bearerAuth,
+        parameters: [
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'categoryId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] } },
+          { name: 'visibility', in: 'query', schema: { type: 'string', enum: ['PUBLIC', 'INTERNAL'] } },
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Paginated knowledge articles' },
+        },
+      },
+      post: {
+        tags: ['Knowledge Base'],
+        summary: 'Create knowledge article (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        responses: {
+          201: { description: 'Article created' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/kb/articles/{id}': {
+      get: {
+        tags: ['Knowledge Base'],
+        summary: 'Get knowledge article detail and increment view count',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Knowledge article' },
+          404: errorResponse('Not found'),
+        },
+      },
+      patch: {
+        tags: ['Knowledge Base'],
+        summary: 'Update knowledge article (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Article updated' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/kb/articles/{id}/status': {
+      patch: {
+        tags: ['Knowledge Base'],
+        summary: 'Set article status (DRAFT, PUBLISHED, ARCHIVED)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Status updated' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/tickets/{id}/articles': {
+      post: {
+        tags: ['Knowledge Base'],
+        summary: 'Link a knowledge article to a ticket (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          201: { description: 'Article linked' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/tickets/{id}/articles/{articleId}': {
+      delete: {
+        tags: ['Knowledge Base'],
+        summary: 'Unlink a knowledge article from a ticket (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'articleId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          200: { description: 'Article unlinked' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
   },
 };
 

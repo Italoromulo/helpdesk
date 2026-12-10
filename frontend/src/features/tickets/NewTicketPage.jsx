@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Paperclip, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, BookOpen, Paperclip, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Input } from '../../components/ui/Input.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
 import { Select } from '../../components/ui/Select.jsx';
 import {
   ATTACHMENT_ACCEPT_ATTR,
@@ -30,6 +31,49 @@ export default function NewTicketPage() {
   const [fileError, setFileError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const [suggestedArticles, setSuggestedArticles] = useState([]);
+  const [previewArticle, setPreviewArticle] = useState(null);
+
+  useEffect(() => {
+    const query = title.trim();
+    if (query.length < 3) {
+      setSuggestedArticles([]);
+      return undefined;
+    }
+
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          search: query,
+          visibility: 'PUBLIC',
+          status: 'PUBLISHED',
+          limit: '4',
+        });
+        const res = await apiClient.get(`/kb/articles?${params.toString()}`);
+        if (!active) return;
+        setSuggestedArticles(res?.data || []);
+      } catch {
+        if (!active) return;
+        setSuggestedArticles([]);
+      }
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [title]);
+
+  const handlePreviewArticle = async (articleId) => {
+    try {
+      const res = await apiClient.get(`/kb/articles/${articleId}`);
+      setPreviewArticle(res?.data || null);
+    } catch {
+      // ignore preview error
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -301,6 +345,38 @@ export default function NewTicketPage() {
       </form>
 
       <aside className="space-y-4 lg:col-span-4">
+        {suggestedArticles.length > 0 && (
+          <div className="rounded-lg border border-[#0F5C4D]/25 bg-[#F4F8F6] p-5 shadow-xs">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-[#0F5C4D]" />
+              <h2 className="text-sm font-semibold text-[#14171A]">
+                Artigos que podem ajudar
+              </h2>
+            </div>
+            <p className="mt-1 text-xs text-[#5A626A]">
+              Confira se uma destas soluções resolve seu problema antes de abrir o chamado:
+            </p>
+            <ul className="mt-3 space-y-2">
+              {suggestedArticles.map((article) => (
+                <li key={article.id}>
+                  <button
+                    type="button"
+                    onClick={() => handlePreviewArticle(article.id)}
+                    className="w-full rounded-md border border-[#E4E5E1] bg-white px-3 py-2 text-left transition-colors hover:border-[#0F5C4D]"
+                  >
+                    <p className="text-xs font-semibold text-[#0F5C4D]">{article.title}</p>
+                    {article.summary && (
+                      <p className="mt-0.5 line-clamp-2 text-[11px] text-[#5A626A]">
+                        {article.summary}
+                      </p>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="rounded-lg border border-[#E4E5E1] bg-white p-5 shadow-xs">
           <h2 className="text-sm font-semibold text-[#14171A]">Guia rápido de abertura</h2>
           <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#5A626A]">
@@ -317,6 +393,26 @@ export default function NewTicketPage() {
         </div>
       </aside>
       </div>
+
+      <Modal
+        open={Boolean(previewArticle)}
+        onClose={() => setPreviewArticle(null)}
+        title={previewArticle?.title || 'Artigo'}
+        size="lg"
+      >
+        {previewArticle && (
+          <div className="space-y-3">
+            {previewArticle.summary && (
+              <p className="rounded-md bg-[#F6F7F5] p-3 text-sm font-medium text-[#14171A]">
+                {previewArticle.summary}
+              </p>
+            )}
+            <div className="whitespace-pre-wrap text-sm leading-relaxed text-[#14171A]">
+              {previewArticle.content}
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

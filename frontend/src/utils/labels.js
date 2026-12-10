@@ -80,6 +80,11 @@ export const AUDIT_ACTION_LABELS = {
   SLA_HOLIDAY_CREATED: 'Feriado de SLA cadastrado',
   SLA_HOLIDAY_DELETED: 'Feriado de SLA removido',
   TICKET_RATED: 'Chamado avaliado (CSAT)',
+  KB_ARTICLE_CREATED: 'Artigo da base criado',
+  KB_ARTICLE_UPDATED: 'Artigo da base atualizado',
+  KB_ARTICLE_STATUS_CHANGED: 'Status do artigo alterado',
+  KB_ARTICLE_LINKED: 'Artigo vinculado ao chamado',
+  KB_ARTICLE_UNLINKED: 'Artigo desvinculado do chamado',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -93,6 +98,8 @@ export const AUDIT_ENTITY_LABELS = {
   BusinessCalendar: 'Calendário comercial',
   BusinessHoliday: 'Feriado',
   TicketRating: 'Avaliação CSAT',
+  KnowledgeArticle: 'Base de Conhecimento',
+  TicketKnowledgeArticle: 'Vínculo Artigo-Chamado',
 };
 
 export const SLA_STATUS_LABELS = {
@@ -113,4 +120,21 @@ export const SLA_STATUS_VARIANTS = {
   MET: 'info',
   CANCELLED: 'default',
   'N/A': 'default',
+};
+
+export const ARTICLE_STATUS_LABELS = {
+  DRAFT: 'Rascunho',
+  PUBLISHED: 'Publicado',
+  ARCHIVED: 'Arquivado',
+};
+
+export const ARTICLE_STATUS_VARIANTS = {
+  DRAFT: 'warning',
+  PUBLISHED: 'success',
+  ARCHIVED: 'default',
+};
+
+export const ARTICLE_VISIBILITY_LABELS = {
+  PUBLIC: 'Público',
+  INTERNAL: 'Interno TI',
 };

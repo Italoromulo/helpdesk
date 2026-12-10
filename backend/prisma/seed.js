@@ -217,6 +217,78 @@ export async function seedDatabase(prisma) {
     });
   }
 
+  const authorUser =
+    (await prisma.user.findFirst({ where: { role: 'ADMIN', active: true } })) ||
+    (await prisma.user.findFirst({ where: { active: true } }));
+
+  if (authorUser) {
+    const DEFAULT_KB_ARTICLES = [
+      {
+        title: 'Como configurar o e-mail corporativo no Outlook',
+        slug: 'como-configurar-email-corporativo-outlook',
+        summary: 'Passo a passo para adicionar sua conta corporativa no Outlook desktop e mobile.',
+        content:
+          '1. Abra o Microsoft Outlook e acesse Arquivo > Adicionar Conta.\n2. Informe seu e-mail corporativo (@empresa.com) e clique em Conectar.\n3. Selecione Microsoft 365 / Exchange e autentique com sua senha e MFA.\n4. Aguarde a sincronização inicial das pastas.',
+        categoryName: 'E-mail',
+        tags: ['outlook', 'email', 'mfa'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Como conectar à VPN e acessar a rede da empresa',
+        slug: 'como-conectar-vpn-rede-empresa',
+        summary: 'Instruções de acesso remoto via cliente VPN corporativo.',
+        content:
+          '1. Abra o cliente VPN instalado no notebook corporativo.\n2. Selecione o perfil Corporativo Principal.\n3. Informe seu usuário de rede e token MFA.\n4. Caso receba erro de certificado, reinicie o adaptador de rede ou abra um chamado em Rede e Internet.',
+        categoryName: 'Rede e Internet',
+        tags: ['vpn', 'rede', 'acesso-remoto'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Redefinição de senha e desbloqueio de conta',
+        slug: 'redefinicao-senha-desbloqueio-conta',
+        summary: 'Procedimento padrão para recuperar acesso após bloqueio por tentativas.',
+        content:
+          '1. Acesse o portal de identidade da empresa e clique em Esqueci minha senha.\n2. Valide seu segundo fator (SMS ou aplicativo autenticador).\n3. Defina uma nova senha com no mínimo 12 caracteres.\n4. Aguarde até 5 minutos para replicação em todos os sistemas.',
+        categoryName: 'Acesso e permissões',
+        tags: ['senha', 'acesso', 'desbloqueio'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Runbook interno: triagem de lentidão em estação de trabalho',
+        slug: 'runbook-interno-triagem-lentidao-estacao',
+        summary: 'Checklist técnico de diagnóstico de CPU, disco e rede antes de substituição.',
+        content:
+          '1. Verificar uso de disco/RAM no Gerenciador de Tarefas e saúde SMART.\n2. Checar políticas de antivírus e atualizações pendentes do sistema.\n3. Validar velocidade do link cabeado/Wi-Fi e DNS corporativo.\n4. Registrar evidências em nota interna antes de escalar para N2.',
+        categoryName: 'Hardware',
+        tags: ['runbook', 'diagnostico', 'hardware'],
+        status: 'PUBLISHED',
+        visibility: 'INTERNAL',
+      },
+    ];
+
+    for (const article of DEFAULT_KB_ARTICLES) {
+      await prisma.knowledgeArticle.upsert({
+        where: { slug: article.slug },
+        update: {},
+        create: {
+          title: article.title,
+          slug: article.slug,
+          summary: article.summary,
+          content: article.content,
+          categoryId: article.categoryName ? categoryMap.get(article.categoryName) ?? null : null,
+          tags: article.tags,
+          status: article.status,
+          visibility: article.visibility,
+          authorId: authorUser.id,
+          publishedAt: new Date(),
+        },
+      });
+    }
+  }
+
   return {
     categories: DEFAULT_CATEGORIES.length,
     departments: DEFAULT_DEPARTMENTS.length,
