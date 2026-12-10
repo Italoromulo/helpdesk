@@ -1714,6 +1714,19 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/tickets/{id}/approval': {
+      post: {
+        tags: ['Tickets'],
+        summary: 'Approve or reject a ticket requiring administrative approval (ADMIN only)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Approval decision recorded' },
+          400: errorResponse('Ticket not pending approval'),
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
   },
 };
 

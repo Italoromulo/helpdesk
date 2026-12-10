@@ -98,6 +98,12 @@ enum AutomationActionType {
   ESCALATE_PRIORITY
 }
 
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum SlaBreachType {
   FIRST_RESPONSE_BREACH
   RESOLUTION_BREACH
@@ -160,6 +166,8 @@ model User {
   assetMovements         AssetMovement[]
   createdTicketRelations TicketRelation[]          @relation("TicketRelationCreator")
   automationRules        AutomationRule[]          @relation("AutomationActionTechnician")
+  requestedApprovals     TicketApproval[]          @relation("ApprovalRequester")
+  decidedApprovals       TicketApproval[]          @relation("ApprovalDecider")
 }
 
 model RefreshToken {
@@ -189,12 +197,14 @@ model PasswordResetToken {
 }
 
 model Category {
-  id          String   @id @default(uuid()) @db.Uuid
-  name        String   @unique
-  description String?
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String   @unique
+  description      String?
+  active           Boolean  @default(true)
+  requiresApproval Boolean  @default(false)
+  formSchema       Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   tickets      Ticket[]
   quickReplies QuickReply[]
@@ -229,8 +239,10 @@ model Ticket {
   categoryId         String       @db.Uuid
   requesterId        String       @db.Uuid
   technicianId       String?      @db.Uuid
-  assetId            String?      @db.Uuid
-  createdAt          DateTime     @default(now())
+  assetId            String?         @db.Uuid
+  approvalStatus     ApprovalStatus?
+  customFields       Json?
+  createdAt          DateTime        @default(now())
   updatedAt          DateTime     @updatedAt
   resolvedAt         DateTime?
   closedAt           DateTime?
@@ -255,6 +267,7 @@ model Ticket {
   outgoingRelations TicketRelation[] @relation("TicketRelationSource")
   incomingRelations TicketRelation[] @relation("TicketRelationTarget")
   automationLogs    AutomationExecutionLog[]
+  approval          TicketApproval?
 
   @@index([status])
   @@index([priority])
@@ -569,4 +582,21 @@ model AutomationExecutionLog {
   @@unique([ruleId, ticketId, trigger])
   @@index([ticketId])
   @@index([executedAt])
+}
+
+model TicketApproval {
+  id            String         @id @default(uuid()) @db.Uuid
+  ticketId      String         @unique @db.Uuid
+  status        ApprovalStatus @default(PENDING)
+  requestedById String         @db.Uuid
+  decidedById   String?        @db.Uuid
+  decisionNote  String?        @db.Text
+  decidedAt     DateTime?
+  createdAt     DateTime       @default(now())
+
+  ticket      Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  requestedBy User   @relation("ApprovalRequester", fields: [requestedById], references: [id])
+  decidedBy   User?  @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
 }

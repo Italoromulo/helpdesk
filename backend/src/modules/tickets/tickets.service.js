@@ -7,6 +7,47 @@ import { automationsService } from '../automations/automations.service.js';
 import { generateProtocol } from './protocol.js';
 import { canAccessTicket, validateTransition } from './ticketStateMachine.js';
 
+function validateAndSanitizeCustomFields(formSchema, rawFields) {
+  if (!Array.isArray(formSchema) || formSchema.length === 0) {
+    return null;
+  }
+  const input = rawFields && typeof rawFields === 'object' ? rawFields : {};
+  const sanitized = {};
+
+  for (const field of formSchema) {
+    const val = input[field.key];
+    const isEmpty =
+      val === undefined || val === null || String(val).trim() === '';
+
+    if (field.required && isEmpty) {
+      throw new AppError(
+        `O campo obrigatório "${field.label}" não foi preenchido.`,
+        400,
+        'MISSING_CUSTOM_FIELD'
+      );
+    }
+
+    if (!isEmpty) {
+      if (
+        field.type === 'select' &&
+        Array.isArray(field.options) &&
+        field.options.length > 0 &&
+        !field.options.includes(String(val))
+      ) {
+        throw new AppError(
+          `Valor inválido para o campo "${field.label}".`,
+          400,
+          'INVALID_CUSTOM_FIELD'
+        );
+      }
+      sanitized[field.key] =
+        field.type === 'number' ? Number(val) : String(val).trim();
+    }
+  }
+
+  return Object.keys(sanitized).length > 0 ? sanitized : null;
+}
+
 export const USER_PUBLIC_SELECT = {
   id: true,
   name: true,
@@ -19,6 +60,8 @@ const TICKET_SUMMARY_INCLUDE = {
     select: {
       id: true,
       name: true,
+      requiresApproval: true,
+      formSchema: true,
     },
   },
   requester: {
@@ -159,15 +202,35 @@ export const ticketsService = {
   /**
    * Create a new ticket, generate a unique protocol, and record CREATED history.
    */
-  async create({ title, description, categoryId, priority = 'MEDIUM', assetId = null }, user) {
+  async create(
+    {
+      title,
+      description,
+      categoryId,
+      priority = 'MEDIUM',
+      assetId = null,
+      customFields = null,
+    },
+    user
+  ) {
     const category = await prisma.category.findUnique({
       where: { id: categoryId },
-      select: { id: true, active: true },
+      select: {
+        id: true,
+        active: true,
+        requiresApproval: true,
+        formSchema: true,
+      },
     });
 
     if (!category || !category.active) {
       throw new AppError('Category not found or inactive', 400, 'INVALID_CATEGORY');
     }
+
+    const sanitizedCustomFields = validateAndSanitizeCustomFields(
+      category.formSchema,
+      customFields
+    );
 
     if (assetId) {
       const asset = await prisma.asset.findUnique({
@@ -200,6 +263,8 @@ export const ticketsService = {
           priority,
           requesterId: user.id,
           assetId: assetId || null,
+          approvalStatus: category.requiresApproval ? 'PENDING' : null,
+          customFields: sanitizedCustomFields ?? undefined,
           status: 'OPEN',
           createdAt: now,
           firstResponseDueAt: deadlines.firstResponseDueAt,
@@ -218,6 +283,16 @@ export const ticketsService = {
           },
         },
       });
+
+      if (category.requiresApproval) {
+        await tx.ticketApproval.create({
+          data: {
+            ticketId: ticket.id,
+            status: 'PENDING',
+            requestedById: user.id,
+          },
+        });
+      }
 
       await tx.ticketHistory.create({
         data: {
@@ -310,6 +385,12 @@ export const ticketsService = {
             requester: {
               select: USER_PUBLIC_SELECT,
             },
+          },
+        },
+        approval: {
+          include: {
+            requestedBy: { select: USER_PUBLIC_SELECT },
+            decidedBy: { select: USER_PUBLIC_SELECT },
           },
         },
         linkedArticles: {
@@ -434,11 +515,23 @@ export const ticketsService = {
         resolutionDueAt: true,
         slaPausedAt: true,
         slaPausedMinutes: true,
+        approvalStatus: true,
       },
     });
 
     if (!existing) {
       throw new AppError('Ticket not found', 404, 'TICKET_NOT_FOUND');
+    }
+
+    if (
+      (existing.approvalStatus === 'PENDING' || existing.approvalStatus === 'REJECTED') &&
+      newStatus !== 'CANCELLED'
+    ) {
+      throw new AppError(
+        'Chamado aguarda aprovação administrativa antes do atendimento.',
+        400,
+        'APPROVAL_PENDING'
+      );
     }
 
     if (!canAccessTicket(existing, user)) {
@@ -806,6 +899,7 @@ export const ticketsService = {
           id,
           status: 'OPEN',
           technicianId: null,
+          OR: [{ approvalStatus: null }, { approvalStatus: 'APPROVED' }],
         },
         data: {
           technicianId: user.id,
@@ -816,10 +910,17 @@ export const ticketsService = {
       if (result.count === 0) {
         const exists = await tx.ticket.findUnique({
           where: { id },
-          select: { id: true },
+          select: { id: true, approvalStatus: true },
         });
         if (!exists) {
           throw new AppError('Ticket not found', 404, 'TICKET_NOT_FOUND');
+        }
+        if (exists.approvalStatus === 'PENDING' || exists.approvalStatus === 'REJECTED') {
+          throw new AppError(
+            'Chamado aguarda aprovação administrativa antes de ser assumido.',
+            400,
+            'APPROVAL_PENDING'
+          );
         }
         throw new AppError(
           'Ticket is not open or has already been claimed',
@@ -969,6 +1070,118 @@ export const ticketsService = {
     });
 
     return { removed: true };
+  },
+
+  async decideApproval(id, { decision, note = null }, user, meta = {}) {
+    const existing = await prisma.ticket.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        protocol: true,
+        title: true,
+        status: true,
+        requesterId: true,
+        approvalStatus: true,
+      },
+    });
+
+    if (!existing) {
+      throw new AppError('Chamado não encontrado.', 404, 'TICKET_NOT_FOUND');
+    }
+
+    if (existing.approvalStatus !== 'PENDING') {
+      throw new AppError(
+        'Este chamado não está aguardando aprovação.',
+        400,
+        'APPROVAL_NOT_PENDING'
+      );
+    }
+
+    const now = new Date();
+    const nextStatus = decision === 'REJECTED' ? 'CANCELLED' : existing.status;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.ticket.update({
+        where: { id },
+        data: {
+          approvalStatus: decision,
+          status: nextStatus,
+        },
+        include: {
+          ...TICKET_SUMMARY_INCLUDE,
+          approval: {
+            include: {
+              requestedBy: { select: USER_PUBLIC_SELECT },
+              decidedBy: { select: USER_PUBLIC_SELECT },
+            },
+          },
+        },
+      });
+
+      await tx.ticketApproval.upsert({
+        where: { ticketId: id },
+        update: {
+          status: decision,
+          decidedById: user.id,
+          decisionNote: note || null,
+          decidedAt: now,
+        },
+        create: {
+          ticketId: id,
+          status: decision,
+          requestedById: existing.requesterId,
+          decidedById: user.id,
+          decisionNote: note || null,
+          decidedAt: now,
+        },
+      });
+
+      if (decision === 'REJECTED' && existing.status !== 'CANCELLED') {
+        await tx.ticketHistory.create({
+          data: {
+            ticketId: id,
+            actorId: user.id,
+            action: 'CANCELLED',
+            field: 'status',
+            oldValue: existing.status,
+            newValue: 'CANCELLED',
+            metadata: { approvalDecision: decision, note: note || null },
+          },
+        });
+      }
+
+      await auditService.log(
+        {
+          actorId: user.id,
+          action: decision === 'APPROVED' ? 'TICKET_APPROVED' : 'TICKET_REJECTED',
+          entityType: 'TICKET',
+          entityId: id,
+          metadata: { protocol: existing.protocol, decision, note: note || null },
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        },
+        tx
+      );
+
+      return saved;
+    });
+
+    await notificationsService.dispatch({
+      recipientIds: [existing.requesterId],
+      actorId: user.id,
+      ticketId: id,
+      type: 'TICKET_STATUS_CHANGED',
+      title:
+        decision === 'APPROVED'
+          ? `Solicitação aprovada: ${existing.protocol}`
+          : `Solicitação rejeitada: ${existing.protocol}`,
+      message:
+        decision === 'APPROVED'
+          ? `Sua solicitação "${existing.title}" foi aprovada e liberada para atendimento técnico.`
+          : `Sua solicitação "${existing.title}" foi rejeitada.${note ? ` Motivo: ${note}` : ''}`,
+    });
+
+    return updated;
   },
 };
 

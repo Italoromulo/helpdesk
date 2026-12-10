@@ -84,6 +84,8 @@ export default function CategoriesDepartmentsPage() {
   const [description, setDescription] = useState('');
   const [qrCategoryId, setQrCategoryId] = useState('');
   const [qrIsInternal, setQrIsInternal] = useState(false);
+  const [catRequiresApproval, setCatRequiresApproval] = useState(false);
+  const [catFormFields, setCatFormFields] = useState([]);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
@@ -122,6 +124,8 @@ export default function CategoriesDepartmentsPage() {
     setDescription('');
     setQrCategoryId('');
     setQrIsInternal(false);
+    setCatRequiresApproval(false);
+    setCatFormFields([]);
     setFormError('');
     setModalOpen(true);
   }
@@ -132,6 +136,18 @@ export default function CategoriesDepartmentsPage() {
     setDescription(activeTab === 'quickReplies' ? item.content || '' : item.description || '');
     setQrCategoryId(item.categoryId || '');
     setQrIsInternal(Boolean(item.isInternal));
+    setCatRequiresApproval(Boolean(item.requiresApproval));
+    setCatFormFields(
+      Array.isArray(item.formSchema)
+        ? item.formSchema.map((f) => ({
+            key: f.key || '',
+            label: f.label || '',
+            type: f.type || 'text',
+            required: Boolean(f.required),
+            optionsText: Array.isArray(f.options) ? f.options.join(', ') : '',
+          }))
+        : []
+    );
     setFormError('');
     setModalOpen(true);
   }
@@ -157,6 +173,28 @@ export default function CategoriesDepartmentsPage() {
 
     setSubmitting(true);
     try {
+      const sanitizedFields =
+        activeTab === 'categories'
+          ? catFormFields
+              .filter((f) => f.label.trim())
+              .map((f, idx) => ({
+                key:
+                  f.key.trim().replace(/[^a-zA-Z0-9_]/g, '_') ||
+                  `campo_${idx + 1}`,
+                label: f.label.trim(),
+                type: f.type || 'text',
+                required: Boolean(f.required),
+                ...(f.type === 'select'
+                  ? {
+                      options: f.optionsText
+                        .split(',')
+                        .map((o) => o.trim())
+                        .filter(Boolean),
+                    }
+                  : {}),
+              }))
+          : null;
+
       const payload =
         activeTab === 'quickReplies'
           ? {
@@ -164,6 +202,13 @@ export default function CategoriesDepartmentsPage() {
               content: trimmedDescription,
               categoryId: qrCategoryId || null,
               isInternal: qrIsInternal,
+            }
+          : activeTab === 'categories'
+          ? {
+              name: trimmedName,
+              description: trimmedDescription || null,
+              requiresApproval: catRequiresApproval,
+              formSchema: sanitizedFields.length > 0 ? sanitizedFields : null,
             }
           : {
               name: trimmedName,
@@ -520,6 +565,126 @@ export default function CategoriesDepartmentsPage() {
               <Lock className="h-3.5 w-3.5 text-[#B54708]" />
               Modelo de nota interna (visível apenas para equipe de TI)
             </label>
+          )}
+
+          {activeTab === 'categories' && (
+            <div className="space-y-3 rounded-md border border-[#E4E5E1] bg-[#F6F7F5]/60 p-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[#14171A]">
+                <input
+                  type="checkbox"
+                  checked={catRequiresApproval}
+                  onChange={(e) => setCatRequiresApproval(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#D5D7D2] text-[#0F5C4D] focus:ring-[#0F5C4D]"
+                />
+                Exigir aprovação administrativa antes do atendimento
+              </label>
+
+              <div className="space-y-2 border-t border-[#E4E5E1] pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#57606A]">
+                    Campos personalizados do catálogo
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setCatFormFields((prev) => [
+                        ...prev,
+                        {
+                          key: `campo_${prev.length + 1}`,
+                          label: '',
+                          type: 'text',
+                          required: false,
+                          optionsText: '',
+                        },
+                      ])
+                    }
+                  >
+                    + Campo
+                  </Button>
+                </div>
+
+                {catFormFields.map((field, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 gap-2 rounded border border-[#E4E5E1] bg-white p-2.5 sm:grid-cols-12"
+                  >
+                    <input
+                      type="text"
+                      value={field.label}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCatFormFields((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, label: val } : item
+                          )
+                        );
+                      }}
+                      placeholder="Rótulo do campo"
+                      className="rounded border border-[#D4D6D0] px-2 py-1 text-xs sm:col-span-5"
+                    />
+                    <select
+                      value={field.type}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCatFormFields((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, type: val } : item
+                          )
+                        );
+                      }}
+                      className="rounded border border-[#D4D6D0] px-2 py-1 text-xs sm:col-span-3"
+                    >
+                      <option value="text">Texto curto</option>
+                      <option value="textarea">Texto longo</option>
+                      <option value="number">Número</option>
+                      <option value="select">Lista de opções</option>
+                    </select>
+                    <label className="flex items-center gap-1 text-xs text-[#57606A] sm:col-span-3">
+                      <input
+                        type="checkbox"
+                        checked={field.required}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setCatFormFields((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, required: checked } : item
+                            )
+                          );
+                        }}
+                      />
+                      Obrigatório
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCatFormFields((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="text-xs font-medium text-[#B42318] hover:underline sm:col-span-1"
+                    >
+                      ×
+                    </button>
+                    {field.type === 'select' && (
+                      <input
+                        type="text"
+                        value={field.optionsText}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCatFormFields((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, optionsText: val } : item
+                            )
+                          );
+                        }}
+                        placeholder="Opções separadas por vírgula (ex.: Leitura, Edição)"
+                        className="rounded border border-[#D4D6D0] px-2 py-1 text-xs sm:col-span-12"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
 
           <div className="flex items-center justify-end gap-2 border-t border-[#E4E5E1] pt-4">

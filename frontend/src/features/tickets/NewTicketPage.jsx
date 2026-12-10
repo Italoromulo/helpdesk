@@ -26,7 +26,13 @@ export default function NewTicketPage() {
   const [priority, setPriority] = useState('MEDIUM');
   const [assetId, setAssetId] = useState('');
   const [assets, setAssets] = useState([]);
+  const [customFields, setCustomFields] = useState({});
   const [description, setDescription] = useState('');
+
+  const selectedCategory = categories.find((cat) => cat.id === categoryId) || null;
+  const dynamicSchema = Array.isArray(selectedCategory?.formSchema)
+    ? selectedCategory.formSchema
+    : [];
   const [files, setFiles] = useState([]);
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -151,6 +157,13 @@ export default function NewTicketPage() {
       errors.description = 'Descreva o problema ou solicitação.';
     }
 
+    for (const field of dynamicSchema) {
+      const val = customFields[field.key];
+      if (field.required && (val === undefined || val === null || String(val).trim() === '')) {
+        errors[`cf_${field.key}`] = `Preencha o campo obrigatório "${field.label}".`;
+      }
+    }
+
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -169,6 +182,7 @@ export default function NewTicketPage() {
         priority,
         description: description.trim(),
         ...(assetId ? { assetId } : {}),
+        ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
       });
 
       const createdTicket = res?.ticket;
@@ -246,7 +260,10 @@ export default function NewTicketPage() {
             label="Categoria"
             name="categoryId"
             value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
+            onChange={(e) => {
+              setCategoryId(e.target.value);
+              setCustomFields({});
+            }}
             placeholder={loadingCategories ? 'Carregando categorias...' : 'Selecione uma categoria'}
             options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
             disabled={loadingCategories}
@@ -275,6 +292,90 @@ export default function NewTicketPage() {
               label: `${asset.assetTag} — ${asset.name}`,
             }))}
           />
+        )}
+
+        {selectedCategory?.requiresApproval && (
+          <Alert variant="info">
+            Esta categoria exige <strong>aprovação administrativa</strong> antes do atendimento técnico.
+          </Alert>
+        )}
+
+        {dynamicSchema.length > 0 && (
+          <div className="space-y-4 rounded-md border border-[#E4E5E1] bg-[#F6F7F5]/60 p-4">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#57606A]">
+              Informações específicas — {selectedCategory?.name}
+            </h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {dynamicSchema.map((field) => {
+                const value = customFields[field.key] ?? '';
+                const errorMsg = fieldErrors[`cf_${field.key}`];
+
+                if (field.type === 'select') {
+                  return (
+                    <Select
+                      key={field.key}
+                      label={field.label}
+                      required={field.required}
+                      value={value}
+                      error={errorMsg}
+                      placeholder="Selecione uma opção"
+                      options={(field.options || []).map((opt) => ({
+                        value: opt,
+                        label: opt,
+                      }))}
+                      onChange={(e) =>
+                        setCustomFields((prev) => ({
+                          ...prev,
+                          [field.key]: e.target.value,
+                        }))
+                      }
+                    />
+                  );
+                }
+
+                if (field.type === 'textarea') {
+                  return (
+                    <div key={field.key} className="flex flex-col gap-1.5 sm:col-span-2">
+                      <label className="text-[13px] font-medium text-[#14171A]">
+                        {field.label}
+                        {field.required ? ' *' : ''}
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={value}
+                        onChange={(e) =>
+                          setCustomFields((prev) => ({
+                            ...prev,
+                            [field.key]: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-md border border-[#D5D7D2] bg-white px-3 py-2 text-sm text-[#14171A] focus:border-[#0F5C4D] focus:outline-none focus:ring-2 focus:ring-[#0F5C4D]/15"
+                      />
+                      {errorMsg && <span className="text-xs text-[#B42318]">{errorMsg}</span>}
+                    </div>
+                  );
+                }
+
+                return (
+                  <Input
+                    key={field.key}
+                    type={field.type === 'number' ? 'number' : 'text'}
+                    label={field.label}
+                    required={field.required}
+                    placeholder={field.placeholder || ''}
+                    value={value}
+                    error={errorMsg}
+                    onChange={(e) =>
+                      setCustomFields((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                  />
+                );
+              })}
+            </div>
+          </div>
         )}
 
         <div className="flex flex-col gap-1.5">

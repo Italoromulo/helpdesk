@@ -92,6 +92,8 @@ export const AUDIT_ACTION_LABELS = {
   AUTOMATION_RULE_CREATED: 'Regra de automação criada',
   AUTOMATION_RULE_UPDATED: 'Regra de automação atualizada',
   AUTOMATION_RULE_DELETED: 'Regra de automação removida',
+  TICKET_APPROVED: 'Solicitação aprovada',
+  TICKET_REJECTED: 'Solicitação rejeitada',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -198,4 +200,16 @@ export const AUTOMATION_ACTION_LABELS = {
   SET_PRIORITY: 'Definir prioridade',
   NOTIFY_ADMINS: 'Alertar administradores',
   ESCALATE_PRIORITY: 'Escalonar prioridade e alertar',
+};
+
+export const APPROVAL_STATUS_LABELS = {
+  PENDING: 'Aguardando Aprovação',
+  APPROVED: 'Aprovado',
+  REJECTED: 'Rejeitado',
+};
+
+export const APPROVAL_STATUS_VARIANTS = {
+  PENDING: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'danger',
 };

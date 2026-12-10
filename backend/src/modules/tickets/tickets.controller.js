@@ -106,6 +106,20 @@ export const ticketsController = {
       return next(err);
     }
   },
+
+  async decideApproval(req, res, next) {
+    try {
+      const ticket = await ticketsService.decideApproval(
+        req.params.id,
+        req.body,
+        req.user,
+        getRequestMeta(req)
+      );
+      return res.status(200).json({ ticket });
+    } catch (err) {
+      return next(err);
+    }
+  },
 };
 
 export default ticketsController;

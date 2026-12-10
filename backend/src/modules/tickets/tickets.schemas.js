@@ -39,6 +39,7 @@ export const createTicketSchema = {
     categoryId: z.string().uuid('Invalid category ID'),
     priority: priorityEnum.default('MEDIUM'),
     assetId: z.string().uuid('Invalid asset ID').nullable().optional(),
+    customFields: z.record(z.any()).nullable().optional(),
   }),
 };
 
@@ -83,5 +84,13 @@ export const removeTicketRelationSchema = {
   params: z.object({
     id: z.string().uuid('Invalid ticket ID'),
     relationId: z.string().uuid('Invalid relation ID'),
+  }),
+};
+
+export const decideApprovalSchema = {
+  params: idParams,
+  body: z.object({
+    decision: z.enum(['APPROVED', 'REJECTED']),
+    note: z.string().trim().max(1000).nullable().optional(),
   }),
 };

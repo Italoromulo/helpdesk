@@ -12,6 +12,7 @@ import {
   claimTicketSchema,
   addTicketRelationSchema,
   removeTicketRelationSchema,
+  decideApprovalSchema,
 } from './tickets.schemas.js';
 
 const router = Router();
@@ -46,6 +47,12 @@ router.delete(
   requireRole('TECHNICIAN', 'ADMIN'),
   validate(removeTicketRelationSchema),
   ticketsController.removeRelation
+);
+router.post(
+  '/:id/approval',
+  requireRole('ADMIN'),
+  validate(decideApprovalSchema),
+  ticketsController.decideApproval
 );
 
 export default router;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, Laptop, Lock, MessageSquare, Send, UserCheck } from 'lucide-react';
+import { ArrowLeft, Laptop, Lock, MessageSquare, Send, ShieldCheck, UserCheck } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
@@ -9,6 +9,8 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Select } from '../../components/ui/Select.jsx';
 import {
+  APPROVAL_STATUS_LABELS,
+  APPROVAL_STATUS_VARIANTS,
   ASSET_STATUS_LABELS,
   ASSET_STATUS_VARIANTS,
   ASSET_TYPE_LABELS,
@@ -283,13 +285,18 @@ export default function TicketDetailPage() {
                   {ticket.title}
                 </h1>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge dot variant={STATUS_VARIANTS[ticket.status] || 'default'}>
                   {STATUS_LABELS[ticket.status] || ticket.status}
                 </Badge>
                 <Badge dot variant={PRIORITY_VARIANTS[ticket.priority] || 'default'}>
                   {PRIORITY_LABELS[ticket.priority] || ticket.priority}
                 </Badge>
+                {ticket.approvalStatus ? (
+                  <Badge variant={APPROVAL_STATUS_VARIANTS[ticket.approvalStatus] || 'default'}>
+                    {APPROVAL_STATUS_LABELS[ticket.approvalStatus] || ticket.approvalStatus}
+                  </Badge>
+                ) : null}
               </div>
             </div>
 
@@ -301,6 +308,27 @@ export default function TicketDetailPage() {
                 {ticket.description}
               </p>
             </div>
+
+            {ticket.customFields && Object.keys(ticket.customFields).length > 0 ? (
+              <div className="mt-4 rounded-md border border-[#E4E5E1] bg-[#F6F7F5]/60 p-4">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#57606A]">
+                  Dados da Solicitação (Catálogo)
+                </h3>
+                <dl className="mt-2 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                  {Object.entries(ticket.customFields).map(([key, val]) => {
+                    const def = Array.isArray(ticket.category?.formSchema)
+                      ? ticket.category.formSchema.find((f) => f.key === key)
+                      : null;
+                    return (
+                      <div key={key}>
+                        <dt className="text-[#6E7781]">{def?.label || key}</dt>
+                        <dd className="font-medium text-[#14171A]">{String(val)}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+            ) : null}
           </div>
 
           <TicketAttachments
@@ -524,7 +552,7 @@ export default function TicketDetailPage() {
                   Ações
                 </h3>
 
-                {canClaim && (
+                {canClaim && ticket.approvalStatus !== 'PENDING' && ticket.approvalStatus !== 'REJECTED' && (
                   <Button
                     className="w-full"
                     loading={actionLoading === 'claim'}
@@ -533,6 +561,12 @@ export default function TicketDetailPage() {
                     <UserCheck className="h-4 w-4" />
                     Assumir Chamado
                   </Button>
+                )}
+
+                {canClaim && ticket.approvalStatus === 'PENDING' && (
+                  <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    Este chamado aguarda aprovação administrativa antes de ser assumido.
+                  </p>
                 )}
 
                 {isAdmin && (
@@ -606,6 +640,77 @@ export default function TicketDetailPage() {
               </div>
             )}
           </div>
+
+          {ticket.approvalStatus ? (
+            <div className="rounded-lg border border-[#E4E5E1] bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#0F5C4D]" />
+                  <h3 className="text-sm font-semibold text-[#14171A]">
+                    Aprovação da Solicitação
+                  </h3>
+                </div>
+                <Badge variant={APPROVAL_STATUS_VARIANTS[ticket.approvalStatus] || 'default'}>
+                  {APPROVAL_STATUS_LABELS[ticket.approvalStatus] || ticket.approvalStatus}
+                </Badge>
+              </div>
+
+              {ticket.approval?.decidedBy ? (
+                <p className="mt-2 text-xs text-[#57606A]">
+                  Decidido por <strong>{ticket.approval.decidedBy.name}</strong>
+                  {ticket.approval.decisionNote ? `: "${ticket.approval.decisionNote}"` : '.'}
+                </p>
+              ) : null}
+
+              {isAdmin && ticket.approvalStatus === 'PENDING' ? (
+                <div className="mt-3 space-y-2 border-t border-[#E4E5E1] pt-3">
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      loading={actionLoading === 'approval'}
+                      onClick={async () => {
+                        setActionLoading('approval');
+                        try {
+                          await apiClient.post(`/tickets/${ticket.id}/approval`, {
+                            decision: 'APPROVED',
+                          });
+                          await loadTicket();
+                        } catch (err) {
+                          setActionError(err?.message || 'Erro ao aprovar.');
+                        } finally {
+                          setActionLoading('');
+                        }
+                      }}
+                    >
+                      Aprovar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      className="flex-1"
+                      loading={actionLoading === 'approval'}
+                      onClick={async () => {
+                        setActionLoading('approval');
+                        try {
+                          await apiClient.post(`/tickets/${ticket.id}/approval`, {
+                            decision: 'REJECTED',
+                          });
+                          await loadTicket();
+                        } catch (err) {
+                          setActionError(err?.message || 'Erro ao rejeitar.');
+                        } finally {
+                          setActionLoading('');
+                        }
+                      }}
+                    >
+                      Rejeitar
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {ticket.asset ? (
             <div className="rounded-lg border border-[#E4E5E1] bg-white p-5">
