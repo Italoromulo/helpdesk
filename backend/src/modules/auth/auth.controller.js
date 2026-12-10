@@ -43,7 +43,26 @@ export const authController = {
 
   async login(req, res, next) {
     try {
-      const { accessToken, refreshToken, user } = await authService.login(
+      const result = await authService.login(req.body, getRequestMeta(req));
+      if (result.mfaRequired) {
+        return res.status(200).json({
+          mfaRequired: true,
+          mfaToken: result.mfaToken,
+        });
+      }
+      setRefreshCookie(res, result.refreshToken);
+      return res.status(200).json({
+        accessToken: result.accessToken,
+        user: result.user,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async verifyLogin2fa(req, res, next) {
+    try {
+      const { accessToken, refreshToken, user } = await authService.verifyLogin2fa(
         req.body,
         getRequestMeta(req)
       );
@@ -102,6 +121,41 @@ export const authController = {
   async me(req, res, next) {
     try {
       const result = await authService.getMe(req.user.id);
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async setup2fa(req, res, next) {
+    try {
+      const result = await authService.setup2fa(req.user.id);
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async enable2fa(req, res, next) {
+    try {
+      const result = await authService.enable2fa(
+        req.user.id,
+        req.body.code,
+        getRequestMeta(req)
+      );
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async disable2fa(req, res, next) {
+    try {
+      const result = await authService.disable2fa(
+        req.user.id,
+        req.body.code,
+        getRequestMeta(req)
+      );
       return res.status(200).json(result);
     } catch (err) {
       return next(err);

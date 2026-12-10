@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Ticket,
@@ -17,12 +17,16 @@ import {
   Star,
   BarChart3,
   Zap,
+  Search,
+  KeyRound,
 } from 'lucide-react';
+import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { ROLE_LABELS, ROLE_VARIANTS } from '../../utils/labels.js';
 import { Badge } from '../ui/Badge.jsx';
 import { Button } from '../ui/Button.jsx';
 import { NotificationBell } from './NotificationBell.jsx';
+import { CommandPalette } from './CommandPalette.jsx';
 
 function getPageContext(pathname) {
   if (pathname.startsWith('/tickets/new')) return 'Abertura de Chamado';
@@ -30,6 +34,7 @@ function getPageContext(pathname) {
   if (pathname.startsWith('/tickets')) return 'Central de Chamados';
   if (pathname.startsWith('/kb')) return 'Base de Conhecimento';
   if (pathname.startsWith('/assets')) return 'Ativos de TI';
+  if (pathname.startsWith('/security')) return 'Segurança e 2FA';
   if (pathname.startsWith('/notifications')) return 'Notificações';
   if (pathname.startsWith('/admin/dashboard')) return 'Painel Executivo';
   if (pathname.startsWith('/admin/users')) return 'Usuários e Técnicos';
@@ -46,6 +51,57 @@ export function AppLayout({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [liveConnected, setLiveConnected] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const token = apiClient.getAccessToken();
+    if (!user || !token || typeof window.EventSource === 'undefined') {
+      setLiveConnected(false);
+      return undefined;
+    }
+
+    const baseUrl = apiClient.getBaseUrl();
+    const streamUrl = `${baseUrl}/events/stream?token=${encodeURIComponent(token)}`;
+    const source = new EventSource(streamUrl);
+
+    source.addEventListener('connected', () => setLiveConnected(true));
+    source.addEventListener('notification', (ev) => {
+      try {
+        const detail = JSON.parse(ev.data);
+        window.dispatchEvent(new CustomEvent('supportdesk:notification', { detail }));
+      } catch {
+        window.dispatchEvent(new CustomEvent('supportdesk:notification'));
+      }
+    });
+    source.addEventListener('ticket_updated', (ev) => {
+      try {
+        const detail = JSON.parse(ev.data);
+        window.dispatchEvent(new CustomEvent('supportdesk:ticket_updated', { detail }));
+      } catch {
+        window.dispatchEvent(new CustomEvent('supportdesk:ticket_updated'));
+      }
+    });
+    source.onerror = () => {
+      setLiveConnected(false);
+    };
+
+    return () => {
+      setLiveConnected(false);
+      source.close();
+    };
+  }, [user]);
 
   const isAdmin = user?.role === 'ADMIN';
   const isEmployee = user?.role === 'EMPLOYEE';
@@ -134,7 +190,7 @@ export function AppLayout({ children }) {
 
     return (
       <div className="space-y-1">
-        <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#7C848D]">
+        <p className="px-3 pb-1 text-[11px] font-medium text-[#8BB3A8]">
           {title}
         </p>
         {items.map((item) => {
@@ -147,10 +203,10 @@ export function AppLayout({ children }) {
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
                 [
-                  'relative flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors duration-150',
+                  'relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors duration-150',
                   isActive
-                    ? 'bg-[#EBF5F2] font-semibold text-[#0B463B]'
-                    : 'font-medium text-[#5A626A] hover:bg-[#F6F7F5] hover:text-[#14171A]',
+                    ? 'bg-white/12 font-semibold text-white'
+                    : 'font-medium text-[#B8D1CA] hover:bg-white/6 hover:text-white',
                 ].join(' ')
               }
             >
@@ -159,7 +215,7 @@ export function AppLayout({ children }) {
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-y-1.5 left-0 w-0.5 rounded-r bg-[#0F5C4D]"
+                      className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-[#5CE0BA]"
                     />
                   )}
                   <Icon className="h-4 w-4 shrink-0" />
@@ -174,31 +230,31 @@ export function AppLayout({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F7F5] text-[#14171A]">
+    <div className="min-h-screen bg-[#F4F5F2] text-[#11161A]">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#14171A]/40 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-40 bg-[#11161A]/45 backdrop-blur-[1px] lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <aside
         className={[
-          'fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-[#E4E5E1] bg-white transition-transform duration-200 lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[#081F1A] bg-[#0B2822] text-white transition-transform duration-200 lg:translate-x-0',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         ].join(' ')}
       >
-        <div className="flex h-14 items-center justify-between border-b border-[#E4E5E1] px-4">
+        <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0F5C4D] text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#5CE0BA]/15 text-[#5CE0BA] ring-1 ring-[#5CE0BA]/30">
               <Headset className="h-4 w-4" />
             </div>
             <div className="leading-none">
-              <span className="block text-sm font-bold tracking-tight text-[#14171A]">
+              <span className="block text-sm font-bold tracking-tight text-white">
                 SupportDesk
               </span>
-              <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-wider text-[#7C848D]">
-                IT Service Desk
+              <span className="mt-0.5 block text-[10px] font-medium text-[#8BB3A8]">
+                Service Management
               </span>
             </div>
           </Link>
@@ -206,7 +262,7 @@ export function AppLayout({ children }) {
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Fechar menu"
-            className="rounded-md p-1 text-[#5A626A] hover:bg-[#F6F7F5] lg:hidden"
+            className="rounded-md p-1 text-[#B8D1CA] hover:bg-white/10 lg:hidden"
           >
             <X className="h-4 w-4" />
           </button>
@@ -221,48 +277,77 @@ export function AppLayout({ children }) {
         </nav>
 
         {user && (
-          <div className="border-t border-[#E4E5E1] bg-[#F6F7F5]/60 p-3">
+          <div className="border-t border-white/10 bg-[#081F1A]/80 p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[#14171A]">{user.name}</p>
-                <p className="truncate text-xs text-[#5A626A]">{user.email}</p>
+                <p className="truncate text-sm font-semibold text-white">{user.name}</p>
+                <p className="truncate text-xs text-[#8BB3A8]">{user.email}</p>
               </div>
               <Badge variant={ROLE_VARIANTS[user.role] || 'default'}>
                 {ROLE_LABELS[user.role] || user.role}
               </Badge>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleLogout}
-              className="mt-3 w-full justify-center"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sair
-            </Button>
+            <div className="mt-3 flex gap-2">
+              <Link
+                to="/security"
+                onClick={() => setSidebarOpen(false)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-[#D7E8E3] transition-colors hover:bg-white/10"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                2FA
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-[#D7E8E3] transition-colors hover:bg-white/10"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sair
+              </button>
+            </div>
           </div>
         )}
       </aside>
 
-      <div className="flex min-h-screen flex-col lg:pl-60">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E4E5E1] bg-white/95 px-4 backdrop-blur-sm sm:px-6">
+      <div className="flex min-h-screen flex-col lg:pl-64">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E2E4DF] bg-white/95 px-4 backdrop-blur-sm sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Abrir menu"
-              className="rounded-md p-1.5 text-[#5A626A] hover:bg-[#F6F7F5] lg:hidden"
+              className="rounded-md p-1.5 text-[#5A626A] hover:bg-[#F4F5F2] lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2 text-sm">
               <span className="hidden font-medium text-[#7C848D] sm:inline">SupportDesk</span>
               <span className="hidden text-[#D5D7D2] sm:inline">/</span>
-              <span className="font-semibold text-[#14171A]">{sectionTitle}</span>
+              <span className="font-semibold text-[#11161A]">{sectionTitle}</span>
+              {liveConnected && (
+                <span
+                  title="Atualizações em tempo real conectadas"
+                  className="hidden items-center gap-1 rounded-full bg-[#EBF5F2] px-2 py-0.5 text-[11px] font-medium text-[#0D5245] sm:inline-flex"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />
+                  Ao vivo
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="inline-flex items-center gap-2 rounded-md border border-[#E2E4DF] bg-[#F4F5F2] px-2.5 py-1.5 text-xs text-[#57606A] transition-colors hover:border-[#C7CBC4] hover:text-[#11161A]"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Busca rápida</span>
+              <kbd className="hidden rounded border border-[#D4D6D0] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#6E7781] sm:inline">
+                Ctrl K
+              </kbd>
+            </button>
             <NotificationBell />
             {location.pathname !== '/tickets/new' && (
               <Link to="/tickets/new">
@@ -274,6 +359,8 @@ export function AppLayout({ children }) {
             )}
           </div>
         </header>
+
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children || <Outlet />}

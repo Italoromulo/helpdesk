@@ -1727,6 +1727,62 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/tickets/{id}/merge': {
+      post: {
+        tags: ['Tickets'],
+        summary: 'Merge duplicate ticket into target ticket and cancel source (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: { description: 'Ticket merged' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
+    '/api/search': {
+      get: {
+        tags: ['Search'],
+        summary: 'Global RBAC-scoped search across tickets, KB articles, and assets',
+        security: bearerAuth,
+        parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }],
+        responses: {
+          200: { description: 'Grouped search results' },
+        },
+      },
+    },
+    '/api/events/stream': {
+      get: {
+        tags: ['Realtime'],
+        summary: 'Server-Sent Events stream for real-time notifications and ticket updates',
+        security: bearerAuth,
+        responses: {
+          200: { description: 'text/event-stream' },
+        },
+      },
+    },
+    '/api/auth/2fa/setup': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Generate TOTP secret and otpauth URI for 2FA enrollment',
+        security: bearerAuth,
+        responses: { 200: { description: 'Secret and otpauthUrl' } },
+      },
+    },
+    '/api/auth/2fa/verify': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Verify TOTP code and enable 2FA',
+        security: bearerAuth,
+        responses: { 200: { description: '2FA enabled' } },
+      },
+    },
+    '/api/auth/login/2fa': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Complete login with MFA token and 6-digit TOTP code',
+        responses: { 200: { description: 'Access token and user' } },
+      },
+    },
   },
 };
 

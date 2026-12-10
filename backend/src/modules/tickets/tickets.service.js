@@ -1183,6 +1183,133 @@ export const ticketsService = {
 
     return updated;
   },
+
+  async mergeTicket(sourceTicketId, targetTicketId, user, meta = {}) {
+    if (sourceTicketId === targetTicketId) {
+      throw new AppError(
+        'Não é possível mesclar um chamado com ele mesmo.',
+        400,
+        'SELF_MERGE_NOT_ALLOWED'
+      );
+    }
+
+    const [source, target] = await Promise.all([
+      prisma.ticket.findUnique({
+        where: { id: sourceTicketId },
+        include: {
+          comments: {
+            where: { isInternal: false },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      }),
+      prisma.ticket.findUnique({
+        where: { id: targetTicketId },
+        select: { id: true, protocol: true, status: true },
+      }),
+    ]);
+
+    if (!source || !target) {
+      throw new AppError('Chamado não encontrado.', 404, 'TICKET_NOT_FOUND');
+    }
+
+    if (source.status === 'CLOSED' || source.status === 'CANCELLED') {
+      throw new AppError(
+        'Chamados fechados ou cancelados não podem ser mesclados.',
+        400,
+        'MERGE_SOURCE_CLOSED'
+      );
+    }
+
+    const updatedSource = await prisma.$transaction(async (tx) => {
+      if (source.comments.length > 0) {
+        await tx.ticketComment.createMany({
+          data: source.comments.map((c) => ({
+            ticketId: target.id,
+            authorId: c.authorId,
+            content: `[Mesclado de ${source.protocol}] ${c.content}`,
+            isInternal: false,
+          })),
+        });
+      }
+
+      const existingRel = await tx.ticketRelation.findFirst({
+        where: {
+          sourceTicketId: source.id,
+          targetTicketId: target.id,
+          type: 'DUPLICATE_OF',
+        },
+      });
+      if (!existingRel) {
+        await tx.ticketRelation.create({
+          data: {
+            sourceTicketId: source.id,
+            targetTicketId: target.id,
+            type: 'DUPLICATE_OF',
+            createdById: user.id,
+          },
+        });
+      }
+
+      const cancelled = await tx.ticket.update({
+        where: { id: source.id },
+        data: { status: 'CANCELLED' },
+        include: TICKET_SUMMARY_INCLUDE,
+      });
+
+      await tx.ticketComment.create({
+        data: {
+          ticketId: source.id,
+          authorId: user.id,
+          content: `Chamado mesclado ao chamado principal ${target.protocol} e encerrado como duplicado.`,
+          isInternal: false,
+        },
+      });
+
+      await tx.ticketHistory.create({
+        data: {
+          ticketId: source.id,
+          actorId: user.id,
+          action: 'CANCELLED',
+          field: 'status',
+          oldValue: source.status,
+          newValue: 'CANCELLED',
+          metadata: { mergedIntoTicketId: target.id, mergedIntoProtocol: target.protocol },
+        },
+      });
+
+      await auditService.log(
+        {
+          actorId: user.id,
+          action: 'TICKET_MERGED',
+          entityType: 'TICKET',
+          entityId: source.id,
+          metadata: {
+            sourceProtocol: source.protocol,
+            targetTicketId: target.id,
+            targetProtocol: target.protocol,
+            transferredComments: source.comments.length,
+          },
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        },
+        tx
+      );
+
+      return cancelled;
+    });
+
+    await notificationsService.dispatch({
+      recipientIds: [source.requesterId],
+      actorId: user.id,
+      ticketId: target.id,
+      type: 'TICKET_STATUS_CHANGED',
+      title: `Chamado ${source.protocol} mesclado`,
+      message: `Seu chamado "${source.title}" foi mesclado ao chamado ${target.protocol}.`,
+    });
+
+    return updatedSource;
+  },
 };
 
 export default ticketsService;

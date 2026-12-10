@@ -13,6 +13,7 @@ import {
   addTicketRelationSchema,
   removeTicketRelationSchema,
   decideApprovalSchema,
+  mergeTicketSchema,
 } from './tickets.schemas.js';
 
 const router = Router();
@@ -53,6 +54,12 @@ router.post(
   requireRole('ADMIN'),
   validate(decideApprovalSchema),
   ticketsController.decideApproval
+);
+router.post(
+  '/:id/merge',
+  requireRole('TECHNICIAN', 'ADMIN'),
+  validate(mergeTicketSchema),
+  ticketsController.merge
 );
 
 export default router;

@@ -79,6 +79,18 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (credentials) => {
     const data = await apiClient.post('/auth/login', credentials);
+    if (data?.mfaRequired) {
+      return data;
+    }
+    if (data?.accessToken) {
+      apiClient.setAccessToken(data.accessToken);
+    }
+    setUser(data?.user || null);
+    return data;
+  }, []);
+
+  const login2fa = useCallback(async ({ mfaToken, code }) => {
+    const data = await apiClient.post('/auth/login/2fa', { mfaToken, code });
     if (data?.accessToken) {
       apiClient.setAccessToken(data.accessToken);
     }
@@ -110,6 +122,7 @@ export function AuthProvider({ children }) {
     loading,
     isAuthenticated: Boolean(user),
     login,
+    login2fa,
     register,
     logout,
     refreshSession,

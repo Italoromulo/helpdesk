@@ -42,12 +42,18 @@ export function NotificationBell() {
     fetchUnreadCount();
     const timer = setInterval(fetchUnreadCount, 30000);
     const onFocus = () => fetchUnreadCount();
+    const onRealtimeNotification = () => {
+      fetchUnreadCount();
+      if (open) fetchRecent();
+    };
     window.addEventListener('focus', onFocus);
+    window.addEventListener('supportdesk:notification', onRealtimeNotification);
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('supportdesk:notification', onRealtimeNotification);
     };
-  }, [fetchUnreadCount]);
+  }, [fetchUnreadCount, fetchRecent, open]);
 
   useEffect(() => {
     if (!open) return undefined;

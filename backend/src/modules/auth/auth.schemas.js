@@ -34,3 +34,16 @@ export const resetPasswordSchema = {
     password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   }),
 };
+
+export const totpCodeSchema = {
+  body: z.object({
+    code: z.string().trim().regex(/^\d{6}$/, 'Código 2FA deve ter 6 dígitos'),
+  }),
+};
+
+export const login2faSchema = {
+  body: z.object({
+    mfaToken: z.string().trim().min(1, 'Token MFA obrigatório'),
+    code: z.string().trim().regex(/^\d{6}$/, 'Código 2FA deve ter 6 dígitos'),
+  }),
+};

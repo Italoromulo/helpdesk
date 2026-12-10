@@ -103,7 +103,16 @@ export default function TicketDetailPage() {
   useEffect(() => {
     setLoading(true);
     loadTicket();
-  }, [loadTicket]);
+    const onTicketUpdated = (event) => {
+      if (!event?.detail?.ticketId || event.detail.ticketId === id) {
+        loadTicket();
+      }
+    };
+    window.addEventListener('supportdesk:ticket_updated', onTicketUpdated);
+    return () => {
+      window.removeEventListener('supportdesk:ticket_updated', onTicketUpdated);
+    };
+  }, [loadTicket, id]);
 
   useEffect(() => {
     if (!isAdmin) return undefined;

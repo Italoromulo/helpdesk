@@ -46,6 +46,20 @@ function toDateInput(value) {
   return String(value).slice(0, 10);
 }
 
+function getWarrantyAlert(warrantyUntil) {
+  if (!warrantyUntil) return null;
+  const diffDays = Math.ceil(
+    (new Date(warrantyUntil).getTime() - Date.now()) / (24 * 60 * 60 * 1000)
+  );
+  if (diffDays < 0) {
+    return { label: 'Garantia vencida', variant: 'danger' };
+  }
+  if (diffDays <= 30) {
+    return { label: `Garantia vence em ${diffDays}d`, variant: 'warning' };
+  }
+  return null;
+}
+
 export default function AssetsPage() {
   const { user } = useAuth();
   const isStaff = user?.role === 'ADMIN' || user?.role === 'TECHNICIAN';
@@ -324,9 +338,17 @@ export default function AssetsPage() {
                       {ASSET_TYPE_LABELS[asset.type] || asset.type}
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant={ASSET_STATUS_VARIANTS[asset.status] || 'default'}>
-                        {ASSET_STATUS_LABELS[asset.status] || asset.status}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={ASSET_STATUS_VARIANTS[asset.status] || 'default'}>
+                          {ASSET_STATUS_LABELS[asset.status] || asset.status}
+                        </Badge>
+                        {(() => {
+                          const wAlert = getWarrantyAlert(asset.warrantyUntil);
+                          return wAlert ? (
+                            <Badge variant={wAlert.variant}>{wAlert.label}</Badge>
+                          ) : null;
+                        })()}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-[#57606A]">
                       {asset.assignedTo?.name || '—'}

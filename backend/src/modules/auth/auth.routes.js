@@ -9,6 +9,8 @@ import {
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  totpCodeSchema,
+  login2faSchema,
 } from './auth.schemas.js';
 
 const authLimiter = rateLimit({
@@ -29,6 +31,7 @@ const router = Router();
 
 router.post('/register', authLimiter, validate(registerSchema), authController.register);
 router.post('/login', authLimiter, validate(loginSchema), authController.login);
+router.post('/login/2fa', authLimiter, validate(login2faSchema), authController.verifyLogin2fa);
 router.post('/refresh', authController.refresh);
 router.post('/logout', authController.logout);
 router.post(
@@ -44,5 +47,8 @@ router.post(
   authController.resetPassword
 );
 router.get('/me', authenticate, authController.me);
+router.post('/2fa/setup', authenticate, authController.setup2fa);
+router.post('/2fa/verify', authenticate, validate(totpCodeSchema), authController.enable2fa);
+router.post('/2fa/disable', authenticate, validate(totpCodeSchema), authController.disable2fa);
 
 export default router;

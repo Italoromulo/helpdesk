@@ -94,6 +94,9 @@ export const AUDIT_ACTION_LABELS = {
   AUTOMATION_RULE_DELETED: 'Regra de automação removida',
   TICKET_APPROVED: 'Solicitação aprovada',
   TICKET_REJECTED: 'Solicitação rejeitada',
+  TICKET_MERGED: 'Chamado mesclado',
+  AUTH_2FA_ENABLED: '2FA ativado',
+  AUTH_2FA_DISABLED: '2FA desativado',
 };
 
 export const AUDIT_ENTITY_LABELS = {

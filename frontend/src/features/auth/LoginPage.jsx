@@ -8,12 +8,14 @@ import { AuthLayout } from './AuthLayout.jsx';
 import { getAuthErrorMessage, getHomeRouteForUser, isValidEmail } from './authUtils.js';
 
 export function LoginPage() {
-  const { login, isAuthenticated, user, loading } = useAuth();
+  const { login, login2fa, isAuthenticated, user, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaToken, setMfaToken] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [apiError, setApiError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +55,11 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const data = await login({ email: email.trim(), password });
+      if (data?.mfaRequired && data?.mfaToken) {
+        setMfaToken(data.mfaToken);
+        setMfaCode('');
+        return;
+      }
       const target =
         fromPath && fromPath !== '/login'
           ? fromPath
@@ -67,10 +74,32 @@ export function LoginPage() {
     }
   }
 
+  async function handleMfaSubmit(event) {
+    event.preventDefault();
+    setApiError('');
+    setSubmitting(true);
+    try {
+      const data = await login2fa({ mfaToken, code: mfaCode.trim() });
+      const target =
+        fromPath && fromPath !== '/login'
+          ? fromPath
+          : getHomeRouteForUser(data?.user || user);
+      navigate(target, { replace: true });
+    } catch (err) {
+      setApiError(getAuthErrorMessage(err, 'Código 2FA inválido.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <AuthLayout
-      title="Entrar na sua conta"
-      subtitle="Acesse o portal de chamados da sua equipe."
+      title={mfaToken ? 'Verificação em duas etapas' : 'Entrar na sua conta'}
+      subtitle={
+        mfaToken
+          ? 'Digite o código de 6 dígitos do seu aplicativo autenticador.'
+          : 'Acesse o portal de chamados da sua equipe.'
+      }
       footer={
         <span>
           Não tem uma conta?{' '}
@@ -80,6 +109,35 @@ export function LoginPage() {
         </span>
       }
     >
+      {mfaToken ? (
+        <form onSubmit={handleMfaSubmit} className="space-y-4">
+          {apiError && <Alert variant="error">{apiError}</Alert>}
+          <Input
+            label="Código 2FA (6 dígitos)"
+            value={mfaCode}
+            onChange={(e) => setMfaCode(e.target.value)}
+            placeholder="000000"
+            maxLength={6}
+            required
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="flex-1"
+              onClick={() => {
+                setMfaToken('');
+                setApiError('');
+              }}
+            >
+              Voltar
+            </Button>
+            <Button type="submit" loading={submitting} className="flex-1">
+              Verificar
+            </Button>
+          </div>
+        </form>
+      ) : (
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {successMessage && !apiError && (
           <Alert variant="success">{successMessage}</Alert>
@@ -136,6 +194,7 @@ export function LoginPage() {
           Entrar
         </Button>
       </form>
+      )}
     </AuthLayout>
   );
 }

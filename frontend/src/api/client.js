@@ -178,4 +178,12 @@ export const apiClient = {
     link.remove();
     window.URL.revokeObjectURL(url);
   },
+
+  getAccessToken() {
+    return accessToken;
+  },
+
+  getBaseUrl() {
+    return BASE_URL;
+  },
 };

@@ -2,6 +2,7 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../errors/AppError.js';
 import { emailService } from '../../services/email.service.js';
+import { realtimeHub } from '../realtime/realtimeHub.js';
 
 const DEFAULT_PREFERENCES = {
   inAppEnabled: true,
@@ -166,6 +167,10 @@ export const notificationsService = {
           },
         });
         created.push(notif);
+        realtimeHub.emitToUser(recipient.id, 'notification', notif);
+        if (ticketId) {
+          realtimeHub.emitToUser(recipient.id, 'ticket_updated', { ticketId });
+        }
       }
 
       if (pref.emailEnabled) {

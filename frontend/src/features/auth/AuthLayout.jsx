@@ -5,9 +5,9 @@ import { Headset, ShieldCheck, Clock, Layers } from 'lucide-react';
  */
 export function AuthLayout({ title, subtitle, footer, children }) {
   return (
-    <div className="min-h-screen bg-[#F6F7F5] lg:grid lg:grid-cols-12">
+    <div className="min-h-screen bg-[#F4F5F2] lg:grid lg:grid-cols-12">
       {/* Left editorial/operational brand panel */}
-      <aside className="hidden flex-col justify-between bg-[#14171A] p-10 text-white lg:col-span-5 lg:flex xl:p-14">
+      <aside className="hidden flex-col justify-between bg-[#0B2822] p-10 text-white lg:col-span-5 lg:flex xl:p-14">
         <div>
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#0F5C4D] text-white">

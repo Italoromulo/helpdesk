@@ -6,6 +6,11 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
 import { auditService } from '../../services/audit.service.js';
 import { emailService } from '../../services/email.service.js';
+import {
+  buildOtpAuthUri,
+  generateBase32Secret,
+  verifyTotpCode,
+} from './totp.js';
 
 const BCRYPT_SALT_ROUNDS = 10;
 
@@ -21,6 +26,7 @@ function sanitizeUser(user) {
     role: user.role,
     departmentId: user.departmentId,
     active: user.active,
+    totpEnabled: Boolean(user.totpEnabled),
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
@@ -142,6 +148,15 @@ export const authService = {
         details: { email, reason: 'ACCOUNT_INACTIVE' },
       });
       throw new AppError('User account is inactive', 403, 'ACCOUNT_INACTIVE');
+    }
+
+    if (user.totpEnabled && user.totpSecret) {
+      const mfaToken = jwt.sign(
+        { purpose: '2fa_challenge' },
+        env.JWT_ACCESS_SECRET,
+        { subject: user.id, expiresIn: '5m' }
+      );
+      return { mfaRequired: true, mfaToken };
     }
 
     const rawRefreshToken = crypto.randomBytes(48).toString('hex');
@@ -447,6 +462,150 @@ export const authService = {
     }
 
     return { user: sanitizeUser(user) };
+  },
+
+  async verifyLogin2fa({ mfaToken, code }, meta = {}) {
+    let payload;
+    try {
+      payload = jwt.verify(mfaToken, env.JWT_ACCESS_SECRET);
+    } catch {
+      throw new AppError('Sessão 2FA expirada ou inválida.', 401, 'INVALID_MFA_TOKEN');
+    }
+
+    if (payload.purpose !== '2fa_challenge') {
+      throw new AppError('Token MFA inválido.', 401, 'INVALID_MFA_TOKEN');
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { department: { select: { id: true, name: true } } },
+    });
+
+    if (!user || !user.active || !user.totpEnabled || !user.totpSecret) {
+      throw new AppError('Autenticação 2FA não disponível.', 401, 'INVALID_MFA_TOKEN');
+    }
+
+    if (!verifyTotpCode(user.totpSecret, code)) {
+      throw new AppError('Código 2FA inválido.', 401, 'INVALID_2FA_CODE');
+    }
+
+    const rawRefreshToken = crypto.randomBytes(48).toString('hex');
+    const accessToken = signAccessToken(user);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.refreshToken.create({
+        data: {
+          tokenHash: hashToken(rawRefreshToken),
+          userId: user.id,
+          expiresAt: getRefreshTokenExpiresAt(),
+        },
+      });
+      await auditService.log(
+        {
+          actorId: user.id,
+          action: 'AUTH_LOGIN_SUCCESS',
+          entityType: 'User',
+          entityId: user.id,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+          details: { mfa: true },
+        },
+        tx
+      );
+    });
+
+    return {
+      accessToken,
+      refreshToken: rawRefreshToken,
+      user: sanitizeUser(user),
+    };
+  },
+
+  async setup2fa(userId) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true },
+    });
+    if (!user) {
+      throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+
+    const secret = generateBase32Secret();
+    await prisma.user.update({
+      where: { id: userId },
+      data: { totpSecret: secret, totpEnabled: false },
+    });
+
+    return {
+      secret,
+      otpauthUrl: buildOtpAuthUri({ accountName: user.email, secret }),
+    };
+  },
+
+  async enable2fa(userId, code, meta = {}) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, totpSecret: true },
+    });
+    if (!user?.totpSecret) {
+      throw new AppError('Configure o 2FA antes de verificar.', 400, 'MFA_NOT_CONFIGURED');
+    }
+    if (!verifyTotpCode(user.totpSecret, code)) {
+      throw new AppError('Código 2FA inválido.', 400, 'INVALID_2FA_CODE');
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { totpEnabled: true },
+      });
+      await auditService.log(
+        {
+          actorId: userId,
+          action: 'AUTH_2FA_ENABLED',
+          entityType: 'User',
+          entityId: userId,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        },
+        tx
+      );
+    });
+
+    return { totpEnabled: true };
+  },
+
+  async disable2fa(userId, code, meta = {}) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, totpEnabled: true, totpSecret: true },
+    });
+    if (!user?.totpEnabled || !user?.totpSecret) {
+      throw new AppError('2FA não está ativo nesta conta.', 400, 'MFA_NOT_ENABLED');
+    }
+    if (!verifyTotpCode(user.totpSecret, code)) {
+      throw new AppError('Código 2FA inválido.', 400, 'INVALID_2FA_CODE');
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { totpEnabled: false, totpSecret: null },
+      });
+      await auditService.log(
+        {
+          actorId: userId,
+          action: 'AUTH_2FA_DISABLED',
+          entityType: 'User',
+          entityId: userId,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        },
+        tx
+      );
+    });
+
+    return { totpEnabled: false };
   },
 };
 

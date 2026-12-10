@@ -94,3 +94,10 @@ export const decideApprovalSchema = {
     note: z.string().trim().max(1000).nullable().optional(),
   }),
 };
+
+export const mergeTicketSchema = {
+  params: idParams,
+  body: z.object({
+    targetTicketId: z.string().uuid('Invalid target ticket ID'),
+  }),
+};

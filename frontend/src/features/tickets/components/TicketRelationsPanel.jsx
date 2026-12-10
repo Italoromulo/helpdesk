@@ -78,6 +78,20 @@ export function TicketRelationsPanel({ ticket, user, onUpdated }) {
     }
   };
 
+  const handleMergeInto = async (targetTicketId) => {
+    setBusyId(targetTicketId);
+    setError('');
+    try {
+      await apiClient.post(`/tickets/${ticket.id}/merge`, { targetTicketId });
+      setModalOpen(false);
+      if (onUpdated) await onUpdated();
+    } catch (err) {
+      setError(err?.message || 'Não foi possível mesclar o chamado.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
   const allItems = [
     ...outgoing.map((rel) => ({
       id: rel.id,
@@ -209,14 +223,27 @@ export function TicketRelationsPanel({ ticket, user, onUpdated }) {
                       {STATUS_LABELS[cand.status] || cand.status}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={busyId === cand.id}
-                    onClick={() => handleLink(cand.id)}
-                  >
-                    {busyId === cand.id ? '...' : 'Vincular'}
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {ticket.status !== 'CLOSED' && ticket.status !== 'CANCELLED' ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={busyId === cand.id}
+                        onClick={() => handleMergeInto(cand.id)}
+                      >
+                        Mesclar
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busyId === cand.id}
+                      onClick={() => handleLink(cand.id)}
+                    >
+                      {busyId === cand.id ? '...' : 'Vincular'}
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

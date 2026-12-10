@@ -144,6 +144,8 @@ model User {
   role         Role     @default(EMPLOYEE)
   departmentId String?  @db.Uuid
   active       Boolean  @default(true)
+  totpEnabled  Boolean  @default(false)
+  totpSecret   String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
