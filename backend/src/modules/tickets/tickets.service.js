@@ -325,6 +325,36 @@ export const ticketsService = {
             },
           },
         },
+        outgoingRelations: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            targetTicket: {
+              select: {
+                id: true,
+                protocol: true,
+                title: true,
+                status: true,
+                priority: true,
+                requesterId: true,
+              },
+            },
+          },
+        },
+        incomingRelations: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            sourceTicket: {
+              select: {
+                id: true,
+                protocol: true,
+                title: true,
+                status: true,
+                priority: true,
+                requesterId: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -348,6 +378,15 @@ export const ticketsService = {
         (link) =>
           link.article?.status === 'PUBLISHED' &&
           link.article?.visibility === 'PUBLIC'
+      );
+    }
+
+    if (user.role === 'EMPLOYEE') {
+      ticket.outgoingRelations = (ticket.outgoingRelations || []).filter(
+        (rel) => rel.targetTicket?.requesterId === user.id
+      );
+      ticket.incomingRelations = (ticket.incomingRelations || []).filter(
+        (rel) => rel.sourceTicket?.requesterId === user.id
       );
     }
 
@@ -824,6 +863,110 @@ export const ticketsService = {
     });
 
     return claimed;
+  },
+
+  async addRelation(sourceTicketId, { targetTicketId, type = 'RELATED' }, user, meta = {}) {
+    if (sourceTicketId === targetTicketId) {
+      throw new AppError(
+        'Não é possível relacionar um chamado a si mesmo.',
+        400,
+        'SELF_RELATION_NOT_ALLOWED'
+      );
+    }
+
+    const [source, target] = await Promise.all([
+      prisma.ticket.findUnique({ where: { id: sourceTicketId }, select: { id: true, protocol: true } }),
+      prisma.ticket.findUnique({ where: { id: targetTicketId }, select: { id: true, protocol: true } }),
+    ]);
+
+    if (!source || !target) {
+      throw new AppError('Chamado não encontrado.', 404, 'TICKET_NOT_FOUND');
+    }
+
+    const existing = await prisma.ticketRelation.findFirst({
+      where: { sourceTicketId, targetTicketId, type },
+    });
+    if (existing) {
+      throw new AppError(
+        'Este relacionamento entre os chamados já existe.',
+        409,
+        'RELATION_ALREADY_EXISTS'
+      );
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const relation = await tx.ticketRelation.create({
+        data: {
+          sourceTicketId,
+          targetTicketId,
+          type,
+          createdById: user.id,
+        },
+        include: {
+          targetTicket: {
+            select: {
+              id: true,
+              protocol: true,
+              title: true,
+              status: true,
+              priority: true,
+            },
+          },
+        },
+      });
+
+      await auditService.log(
+        {
+          actorId: user.id,
+          action: 'TICKET_RELATION_ADDED',
+          entityType: 'TICKET',
+          entityId: sourceTicketId,
+          metadata: {
+            targetTicketId,
+            targetProtocol: target.protocol,
+            type,
+          },
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        },
+        tx
+      );
+
+      return relation;
+    });
+  },
+
+  async removeRelation(ticketId, relationId, user, meta = {}) {
+    const relation = await prisma.ticketRelation.findUnique({
+      where: { id: relationId },
+    });
+    if (
+      !relation ||
+      (relation.sourceTicketId !== ticketId && relation.targetTicketId !== ticketId)
+    ) {
+      throw new AppError('Relacionamento não encontrado.', 404, 'RELATION_NOT_FOUND');
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.ticketRelation.delete({ where: { id: relationId } });
+      await auditService.log(
+        {
+          actorId: user.id,
+          action: 'TICKET_RELATION_REMOVED',
+          entityType: 'TICKET',
+          entityId: ticketId,
+          metadata: {
+            relationId,
+            type: relation.type,
+          },
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        },
+        tx
+      );
+    });
+
+    return { removed: true };
   },
 };
 

@@ -80,6 +80,11 @@ enum AssetMovementType {
   UPDATED
 }
 
+enum TicketRelationType {
+  RELATED
+  DUPLICATE_OF
+}
+
 enum SlaBreachType {
   FIRST_RESPONSE_BREACH
   RESOLUTION_BREACH
@@ -140,6 +145,7 @@ model User {
   linkedTicketArticles   TicketKnowledgeArticle[]
   assignedAssets         Asset[]                   @relation("AssetAssignee")
   assetMovements         AssetMovement[]
+  createdTicketRelations TicketRelation[]          @relation("TicketRelationCreator")
 }
 
 model RefreshToken {
@@ -229,8 +235,10 @@ model Ticket {
   history       TicketHistory[]
   slaBreaches   SlaBreachLog[]
   notifications Notification[]
-  ratings       TicketRating[]
+  ratings        TicketRating[]
   linkedArticles TicketKnowledgeArticle[]
+  outgoingRelations TicketRelation[] @relation("TicketRelationSource")
+  incomingRelations TicketRelation[] @relation("TicketRelationTarget")
 
   @@index([status])
   @@index([priority])
@@ -420,6 +428,23 @@ model AssetMovement {
 
   @@index([assetId])
   @@index([createdAt])
+}
+
+model TicketRelation {
+  id             String             @id @default(uuid()) @db.Uuid
+  sourceTicketId String             @db.Uuid
+  targetTicketId String             @db.Uuid
+  type           TicketRelationType @default(RELATED)
+  createdById    String             @db.Uuid
+  createdAt      DateTime           @default(now())
+
+  sourceTicket Ticket @relation("TicketRelationSource", fields: [sourceTicketId], references: [id], onDelete: Cascade)
+  targetTicket Ticket @relation("TicketRelationTarget", fields: [targetTicketId], references: [id], onDelete: Cascade)
+  createdBy    User   @relation("TicketRelationCreator", fields: [createdById], references: [id])
+
+  @@unique([sourceTicketId, targetTicketId, type])
+  @@index([sourceTicketId])
+  @@index([targetTicketId])
 }
 
 model TicketComment {

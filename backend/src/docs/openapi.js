@@ -1623,6 +1623,35 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/tickets/{id}/relations': {
+      post: {
+        tags: ['Tickets'],
+        summary: 'Link a related or duplicate ticket (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          201: { description: 'Relation created' },
+          400: errorResponse('Self-relation not allowed'),
+          403: errorResponse('Forbidden'),
+          409: errorResponse('Relation already exists'),
+        },
+      },
+    },
+    '/api/tickets/{id}/relations/{relationId}': {
+      delete: {
+        tags: ['Tickets'],
+        summary: 'Remove a ticket relation (TECHNICIAN or ADMIN)',
+        security: bearerAuth,
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'relationId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          200: { description: 'Relation removed' },
+          403: errorResponse('Forbidden'),
+        },
+      },
+    },
   },
 };
 

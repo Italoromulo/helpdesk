@@ -23,6 +23,7 @@ import { TicketTimeline } from './components/TicketTimeline.jsx';
 import { TicketSlaPanel } from './components/TicketSlaPanel.jsx';
 import { TicketRatingPanel } from './components/TicketRatingPanel.jsx';
 import { TicketArticlesPanel } from './components/TicketArticlesPanel.jsx';
+import { TicketRelationsPanel } from './components/TicketRelationsPanel.jsx';
 import { QuickReplyPicker } from './components/QuickReplyPicker.jsx';
 import { formatDateTime, PRIORITY_OPTIONS } from './ticketUtils.js';
 
@@ -642,6 +643,8 @@ export default function TicketDetailPage() {
           <TicketSlaPanel ticket={ticket} />
 
           <TicketArticlesPanel ticket={ticket} user={user} onUpdated={loadTicket} />
+
+          <TicketRelationsPanel ticket={ticket} user={user} onUpdated={loadTicket} />
 
           <TicketTimeline history={history} />
         </div>

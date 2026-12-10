@@ -78,6 +78,34 @@ export const ticketsController = {
       return next(err);
     }
   },
+
+  async addRelation(req, res, next) {
+    try {
+      const data = await ticketsService.addRelation(
+        req.params.id,
+        req.body,
+        req.user,
+        getRequestMeta(req)
+      );
+      return res.status(201).json({ data });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async removeRelation(req, res, next) {
+    try {
+      const data = await ticketsService.removeRelation(
+        req.params.id,
+        req.params.relationId,
+        req.user,
+        getRequestMeta(req)
+      );
+      return res.status(200).json(data);
+    } catch (err) {
+      return next(err);
+    }
+  },
 };
 
 export default ticketsController;

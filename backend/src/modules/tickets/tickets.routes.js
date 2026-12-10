@@ -10,6 +10,8 @@ import {
   updateTicketPrioritySchema,
   assignTicketSchema,
   claimTicketSchema,
+  addTicketRelationSchema,
+  removeTicketRelationSchema,
 } from './tickets.schemas.js';
 
 const router = Router();
@@ -32,6 +34,18 @@ router.post(
   requireRole('TECHNICIAN'),
   validate(claimTicketSchema),
   ticketsController.claim
+);
+router.post(
+  '/:id/relations',
+  requireRole('TECHNICIAN', 'ADMIN'),
+  validate(addTicketRelationSchema),
+  ticketsController.addRelation
+);
+router.delete(
+  '/:id/relations/:relationId',
+  requireRole('TECHNICIAN', 'ADMIN'),
+  validate(removeTicketRelationSchema),
+  ticketsController.removeRelation
 );
 
 export default router;

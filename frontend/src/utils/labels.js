@@ -87,6 +87,8 @@ export const AUDIT_ACTION_LABELS = {
   KB_ARTICLE_UNLINKED: 'Artigo desvinculado do chamado',
   ASSET_CREATED: 'Ativo cadastrado',
   ASSET_UPDATED: 'Ativo atualizado',
+  TICKET_RELATION_ADDED: 'Chamado relacionado/duplicado vinculado',
+  TICKET_RELATION_REMOVED: 'Vínculo entre chamados removido',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -174,4 +176,9 @@ export const ASSET_MOVEMENT_LABELS = {
   DEPARTMENT_CHANGED: 'Troca de departamento',
   STATUS_CHANGED: 'Alteração de status',
   UPDATED: 'Atualização cadastral',
+};
+
+export const TICKET_RELATION_LABELS = {
+  RELATED: 'Relacionado',
+  DUPLICATE_OF: 'Duplicado de',
 };

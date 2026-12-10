@@ -70,3 +70,18 @@ export const assignTicketSchema = {
 export const claimTicketSchema = {
   params: idParams,
 };
+
+export const addTicketRelationSchema = {
+  params: idParams,
+  body: z.object({
+    targetTicketId: z.string().uuid('Invalid target ticket ID'),
+    type: z.enum(['RELATED', 'DUPLICATE_OF']).default('RELATED'),
+  }),
+};
+
+export const removeTicketRelationSchema = {
+  params: z.object({
+    id: z.string().uuid('Invalid ticket ID'),
+    relationId: z.string().uuid('Invalid relation ID'),
+  }),
+};
