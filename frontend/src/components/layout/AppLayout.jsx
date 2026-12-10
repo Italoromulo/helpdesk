@@ -19,6 +19,8 @@ import {
   Zap,
   Search,
   KeyRound,
+  Activity,
+  AlertTriangle,
 } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
@@ -34,6 +36,8 @@ function getPageContext(pathname) {
   if (pathname.startsWith('/tickets')) return 'Central de Chamados';
   if (pathname.startsWith('/kb')) return 'Base de Conhecimento';
   if (pathname.startsWith('/assets')) return 'Ativos de TI';
+  if (pathname.startsWith('/status')) return 'Status dos Serviços';
+  if (pathname.startsWith('/problems')) return 'Problemas ITIL';
   if (pathname.startsWith('/security')) return 'Segurança e 2FA';
   if (pathname.startsWith('/notifications')) return 'Notificações';
   if (pathname.startsWith('/admin/dashboard')) return 'Painel Executivo';
@@ -129,6 +133,20 @@ export function AppLayout({ children }) {
       label: isEmployee ? 'Meus Equipamentos' : 'Ativos de TI',
       icon: Laptop,
     },
+    {
+      to: '/status',
+      label: 'Status dos Serviços',
+      icon: Activity,
+    },
+    ...(!isEmployee
+      ? [
+          {
+            to: '/problems',
+            label: 'Problemas ITIL',
+            icon: AlertTriangle,
+          },
+        ]
+      : []),
     {
       to: '/notifications',
       label: 'Notificações',

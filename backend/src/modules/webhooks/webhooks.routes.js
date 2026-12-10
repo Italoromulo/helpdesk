@@ -1,0 +1,127 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { authenticate, requireRole } from '../../middlewares/auth.js';
+import { validate } from '../../middlewares/validate.js';
+import { prisma } from '../../config/prisma.js';
+import { auditService } from '../../services/audit.service.js';
+import { getRequestMeta } from '../../utils/http.js';
+
+const router = Router();
+router.use(authenticate, requireRole('ADMIN'));
+
+router.get('/', async (_req, res, next) => {
+  try {
+    const data = await prisma.webhookEndpoint.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        name: true,
+        url: true,
+        events: true,
+        active: true,
+        createdAt: true,
+      },
+    });
+    res.status(200).json({ data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post(
+  '/',
+  validate({
+    body: z.object({
+      name: z.string().trim().min(2).max(100),
+      url: z.string().url('URL inválida'),
+      events: z.array(z.string().trim().min(1)).min(1),
+      secret: z.string().trim().max(128).nullable().optional(),
+      active: z.boolean().default(true),
+    }),
+  }),
+  async (req, res, next) => {
+    try {
+      const meta = getRequestMeta(req);
+      const data = await prisma.$transaction(async (tx) => {
+        const created = await tx.webhookEndpoint.create({
+          data: {
+            name: req.body.name,
+            url: req.body.url,
+            events: req.body.events,
+            secret: req.body.secret || null,
+            active: req.body.active,
+          },
+          select: {
+            id: true,
+            name: true,
+            url: true,
+            events: true,
+            active: true,
+            createdAt: true,
+          },
+        });
+        await auditService.log(
+          {
+            actorId: req.user.id,
+            action: 'WEBHOOK_CREATED',
+            entityType: 'WebhookEndpoint',
+            entityId: created.id,
+            metadata: { name: created.name, events: created.events },
+            ...meta,
+          },
+          tx
+        );
+        return created;
+      });
+      res.status(201).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.patch(
+  '/:id',
+  validate({
+    params: z.object({ id: z.string().uuid() }),
+    body: z.object({
+      active: z.boolean().optional(),
+      events: z.array(z.string()).optional(),
+      name: z.string().trim().min(2).max(100).optional(),
+    }),
+  }),
+  async (req, res, next) => {
+    try {
+      const data = await prisma.webhookEndpoint.update({
+        where: { id: req.params.id },
+        data: req.body,
+        select: {
+          id: true,
+          name: true,
+          url: true,
+          events: true,
+          active: true,
+          createdAt: true,
+        },
+      });
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.delete(
+  '/:id',
+  validate({ params: z.object({ id: z.string().uuid() }) }),
+  async (req, res, next) => {
+    try {
+      await prisma.webhookEndpoint.delete({ where: { id: req.params.id } });
+      res.status(200).json({ deleted: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+export default router;

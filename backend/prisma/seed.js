@@ -494,6 +494,47 @@ export async function seedDatabase(prisma) {
     }
   }
 
+  const DEFAULT_SERVICES = [
+    { name: 'E-mail Corporativo', description: 'Microsoft 365 / Exchange Online', status: 'OPERATIONAL' },
+    { name: 'VPN e Acesso Remoto', description: 'Gateway corporativo de acesso remoto', status: 'OPERATIONAL' },
+    { name: 'ERP Financeiro', description: 'Sistema integrado de gestão financeira', status: 'OPERATIONAL' },
+    { name: 'Rede e Wi-Fi Corporativo', description: 'Conectividade interna e pontos de acesso', status: 'OPERATIONAL' },
+  ];
+
+  for (const svc of DEFAULT_SERVICES) {
+    await prisma.serviceComponent.upsert({
+      where: { name: svc.name },
+      update: {},
+      create: {
+        name: svc.name,
+        description: svc.description,
+        status: svc.status,
+      },
+    });
+  }
+
+  const existingLicense = await prisma.softwareLicense.findFirst();
+  if (!existingLicense) {
+    await prisma.softwareLicense.createMany({
+      data: [
+        {
+          name: 'Microsoft 365 Business Standard',
+          vendor: 'Microsoft',
+          totalSeats: 50,
+          usedSeats: 42,
+          expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+        },
+        {
+          name: 'Adobe Creative Cloud',
+          vendor: 'Adobe',
+          totalSeats: 10,
+          usedSeats: 9,
+          expiresAt: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000),
+        },
+      ],
+    });
+  }
+
   return {
     categories: DEFAULT_CATEGORIES.length,
     departments: DEFAULT_DEPARTMENTS.length,

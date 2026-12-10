@@ -27,6 +27,12 @@ import assetsRoutes from './modules/assets/assets.routes.js';
 import automationsRoutes from './modules/automations/automations.routes.js';
 import realtimeRoutes from './modules/realtime/realtime.routes.js';
 import searchRoutes from './modules/search/search.routes.js';
+import ticketTasksRoutes from './modules/tickets/ticketTasks.routes.js';
+import servicesRoutes from './modules/services/services.routes.js';
+import problemsRoutes from './modules/problems/problems.routes.js';
+import webhooksRoutes from './modules/webhooks/webhooks.routes.js';
+import inboundEmailRoutes from './modules/integrations/inboundEmail.routes.js';
+import licensesRoutes from './modules/assets/licenses.routes.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -62,6 +68,7 @@ export function createApp() {
   app.use('/api/tickets/:id/attachments', ticketAttachmentsRouter);
   app.use('/api/tickets/:id/rating', ticketRatingRouter);
   app.use('/api/tickets/:id/articles', ticketArticlesRouter);
+  app.use('/api/tickets/:id/tasks', ticketTasksRoutes);
   app.use('/api/attachments', attachmentsRoutes);
   app.use('/api/ratings', ratingsRoutes);
   app.use('/api/reports', reportsRoutes);
@@ -70,6 +77,11 @@ export function createApp() {
   app.use('/api/automations', automationsRoutes);
   app.use('/api/events', realtimeRoutes);
   app.use('/api/search', searchRoutes);
+  app.use('/api/services', servicesRoutes);
+  app.use('/api/problems', problemsRoutes);
+  app.use('/api/webhooks', webhooksRoutes);
+  app.use('/api/integrations', inboundEmailRoutes);
+  app.use('/api/licenses', licensesRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/audit-logs', auditRoutes);
   app.use('/api/quick-replies', quickRepliesRoutes);

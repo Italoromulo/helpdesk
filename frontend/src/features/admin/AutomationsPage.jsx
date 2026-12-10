@@ -37,6 +37,13 @@ const EMPTY_FORM = {
 export default function AutomationsPage() {
   const [rules, setRules] = useState([]);
   const [executions, setExecutions] = useState([]);
+  const [webhooks, setWebhooks] = useState([]);
+  const [whName, setWhName] = useState('');
+  const [whUrl, setWhUrl] = useState('');
+  const [emailFrom, setEmailFrom] = useState('colaborador@supportdesk.local');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailResult, setEmailResult] = useState('');
   const [categories, setCategories] = useState([]);
   const [technicians, setTechnicians] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -53,14 +60,16 @@ export default function AutomationsPage() {
     setLoading(true);
     setError('');
     try {
-      const [rulesRes, execRes, catRes, usersRes] = await Promise.all([
+      const [rulesRes, execRes, catRes, usersRes, whRes] = await Promise.all([
         apiClient.get('/automations'),
         apiClient.get('/automations/executions?limit=25'),
         apiClient.get('/categories'),
         apiClient.get('/users?limit=100'),
+        apiClient.get('/webhooks').catch(() => ({ data: [] })),
       ]);
       setRules(rulesRes?.data || []);
       setExecutions(execRes?.data || []);
+      setWebhooks(whRes?.data || []);
       setCategories((catRes?.data || []).filter((c) => c.active !== false));
       setTechnicians(
         (usersRes?.data || []).filter(
@@ -328,6 +337,131 @@ export default function AutomationsPage() {
           </ul>
         )}
       </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section className="rounded-lg border border-[#E2E4DF] bg-white p-5 space-y-4">
+          <h3 className="text-sm font-semibold text-[#11161A]">
+            Webhooks de Saída (Slack / Teams / Discord)
+          </h3>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!whName.trim() || !whUrl.trim()) return;
+              try {
+                await apiClient.post('/webhooks', {
+                  name: whName.trim(),
+                  url: whUrl.trim(),
+                  events: ['TICKET_CREATED', 'SLA_BREACHED'],
+                });
+                setWhName('');
+                setWhUrl('');
+                await loadData();
+              } catch (err) {
+                setError(err?.message || 'Não foi possível cadastrar o webhook.');
+              }
+            }}
+            className="grid grid-cols-1 gap-2 sm:grid-cols-12"
+          >
+            <input
+              type="text"
+              value={whName}
+              onChange={(e) => setWhName(e.target.value)}
+              placeholder="Nome (ex.: Canal TI)"
+              className="rounded-md border border-[#D4D6D0] px-2.5 py-1.5 text-xs sm:col-span-4"
+            />
+            <input
+              type="url"
+              value={whUrl}
+              onChange={(e) => setWhUrl(e.target.value)}
+              placeholder="https://hooks.slack.com/..."
+              className="rounded-md border border-[#D4D6D0] px-2.5 py-1.5 text-xs sm:col-span-6"
+            />
+            <Button type="submit" size="sm" className="sm:col-span-2">
+              Salvar
+            </Button>
+          </form>
+          {webhooks.length === 0 ? (
+            <p className="text-xs text-[#6E7781]">Nenhum webhook configurado.</p>
+          ) : (
+            <ul className="divide-y divide-[#E2E4DF] text-xs">
+              {webhooks.map((wh) => (
+                <li key={wh.id} className="flex items-center justify-between py-2">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[#11161A]">{wh.name}</p>
+                    <p className="truncate font-mono text-[11px] text-[#6E7781]">{wh.url}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={async () => {
+                      await apiClient.delete(`/webhooks/${wh.id}`);
+                      await loadData();
+                    }}
+                  >
+                    Remover
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-lg border border-[#E2E4DF] bg-white p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-[#11161A]">
+            Simulador Email-to-Ticket (Inbound)
+          </h3>
+          {emailResult ? <Alert variant="success">{emailResult}</Alert> : null}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setEmailResult('');
+              try {
+                const res = await apiClient.post('/integrations/inbound-email', {
+                  fromEmail: emailFrom.trim(),
+                  subject: emailSubject.trim(),
+                  body: emailBody.trim(),
+                });
+                setEmailResult(
+                  res.mode === 'comment_added'
+                    ? 'Comentário adicionado ao chamado existente via protocolo!'
+                    : `Novo chamado criado: ${res.ticket?.protocol}`
+                );
+                setEmailSubject('');
+                setEmailBody('');
+              } catch (err) {
+                setError(err?.message || 'Erro ao processar e-mail.');
+              }
+            }}
+            className="space-y-2.5"
+          >
+            <Input
+              label="Remetente (e-mail cadastrado)"
+              type="email"
+              value={emailFrom}
+              onChange={(e) => setEmailFrom(e.target.value)}
+              required
+            />
+            <Input
+              label="Assunto (use [SD-YYYY-NNNNN] para responder chamado)"
+              value={emailSubject}
+              onChange={(e) => setEmailSubject(e.target.value)}
+              placeholder="Ex.: Sem acesso ao sistema financeiro"
+              required
+            />
+            <textarea
+              rows={2}
+              value={emailBody}
+              onChange={(e) => setEmailBody(e.target.value)}
+              placeholder="Corpo do e-mail..."
+              className="w-full rounded-md border border-[#D4D6D0] p-2 text-xs"
+              required
+            />
+            <Button type="submit" size="sm" variant="secondary">
+              Processar e-mail recebido
+            </Button>
+          </form>
+        </section>
+      </div>
 
       <Modal
         open={modalOpen}

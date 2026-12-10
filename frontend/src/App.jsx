@@ -21,6 +21,8 @@ import NotificationsPage from './features/notifications/NotificationsPage.jsx';
 import KnowledgeBasePage from './features/kb/KnowledgeBasePage.jsx';
 import AssetsPage from './features/assets/AssetsPage.jsx';
 import SecurityPage from './features/auth/SecurityPage.jsx';
+import StatusPage from './features/services/StatusPage.jsx';
+import ProblemsPage from './features/problems/ProblemsPage.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -45,9 +47,14 @@ export default function App() {
               <Route path="/tickets/:id" element={<TicketDetailPage />} />
               <Route path="/kb" element={<KnowledgeBasePage />} />
               <Route path="/assets" element={<AssetsPage />} />
+              <Route path="/status" element={<StatusPage />} />
               <Route path="/security" element={<SecurityPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
+
+              <Route element={<ProtectedRoute roles={['TECHNICIAN', 'ADMIN']} />}>
+                <Route path="/problems" element={<ProblemsPage />} />
+              </Route>
 
               <Route element={<ProtectedRoute roles={['ADMIN']} />}>
                 <Route path="/admin/dashboard" element={<DashboardPage />} />

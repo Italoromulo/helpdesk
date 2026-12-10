@@ -4,6 +4,7 @@ import { auditService } from '../../services/audit.service.js';
 import { slaService } from '../sla/sla.service.js';
 import { notificationsService } from '../notifications/notifications.service.js';
 import { automationsService } from '../automations/automations.service.js';
+import { webhooksService } from '../webhooks/webhooks.service.js';
 import { generateProtocol } from './protocol.js';
 import { canAccessTicket, validateTransition } from './ticketStateMachine.js';
 
@@ -310,6 +311,12 @@ export const ticketsService = {
 
     await notificationsService.notifyAdminsTicketCreated(created, user.id);
     await automationsService.runForTicket(created.id, 'TICKET_CREATED', user.id);
+    await webhooksService.dispatch('TICKET_CREATED', {
+      id: created.id,
+      protocol: created.protocol,
+      title: created.title,
+      priority: created.priority,
+    });
     return created;
   },
 
@@ -365,6 +372,15 @@ export const ticketsService = {
         },
         slaBreaches: {
           orderBy: { detectedAt: 'desc' },
+        },
+        tasks: {
+          orderBy: { position: 'asc' },
+          include: {
+            completedBy: { select: { id: true, name: true } },
+          },
+        },
+        problem: {
+          select: { id: true, code: true, title: true, status: true },
         },
         asset: {
           select: {

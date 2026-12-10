@@ -104,6 +104,19 @@ enum ApprovalStatus {
   REJECTED
 }
 
+enum ServiceHealthStatus {
+  OPERATIONAL
+  DEGRADED
+  OUTAGE
+  MAINTENANCE
+}
+
+enum ProblemStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+}
+
 enum SlaBreachType {
   FIRST_RESPONSE_BREACH
   RESOLUTION_BREACH
@@ -170,6 +183,9 @@ model User {
   automationRules        AutomationRule[]          @relation("AutomationActionTechnician")
   requestedApprovals     TicketApproval[]          @relation("ApprovalRequester")
   decidedApprovals       TicketApproval[]          @relation("ApprovalDecider")
+  completedTasks         TicketTask[]
+  ownedProblems          ProblemRecord[]
+  updatedServices        ServiceComponent[]
 }
 
 model RefreshToken {
@@ -242,6 +258,7 @@ model Ticket {
   requesterId        String       @db.Uuid
   technicianId       String?      @db.Uuid
   assetId            String?         @db.Uuid
+  problemId          String?         @db.Uuid
   approvalStatus     ApprovalStatus?
   customFields       Json?
   createdAt          DateTime        @default(now())
@@ -259,6 +276,7 @@ model Ticket {
   requester     User               @relation("TicketRequester", fields: [requesterId], references: [id])
   technician    User?              @relation("TicketTechnician", fields: [technicianId], references: [id], onDelete: SetNull)
   asset         Asset?             @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  problem       ProblemRecord?     @relation(fields: [problemId], references: [id], onDelete: SetNull)
   comments      TicketComment[]
   attachments   TicketAttachment[]
   history       TicketHistory[]
@@ -270,6 +288,7 @@ model Ticket {
   incomingRelations TicketRelation[] @relation("TicketRelationTarget")
   automationLogs    AutomationExecutionLog[]
   approval          TicketApproval?
+  tasks             TicketTask[]
 
   @@index([status])
   @@index([priority])
@@ -601,4 +620,75 @@ model TicketApproval {
   decidedBy   User?  @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
 
   @@index([status])
+}
+
+model TicketTask {
+  id            String    @id @default(uuid()) @db.Uuid
+  ticketId      String    @db.Uuid
+  title         String
+  done          Boolean   @default(false)
+  position      Int       @default(0)
+  completedById String?   @db.Uuid
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  ticket      Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  completedBy User?  @relation(fields: [completedById], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+}
+
+model ServiceComponent {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String              @unique
+  description String?
+  status      ServiceHealthStatus @default(OPERATIONAL)
+  updatedById String?             @db.Uuid
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+model ProblemRecord {
+  id          String        @id @default(uuid()) @db.Uuid
+  code        String        @unique
+  title       String
+  description String        @db.Text
+  rootCause   String?       @db.Text
+  workaround  String?       @db.Text
+  status      ProblemStatus @default(OPEN)
+  ownerId     String?       @db.Uuid
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  owner   User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  tickets Ticket[]
+
+  @@index([status])
+}
+
+model WebhookEndpoint {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  url       String
+  events    String[] @default([])
+  secret    String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active])
+}
+
+model SoftwareLicense {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  vendor     String?
+  totalSeats Int       @default(1)
+  usedSeats  Int       @default(0)
+  expiresAt  DateTime?
+  notes      String?   @db.Text
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 }

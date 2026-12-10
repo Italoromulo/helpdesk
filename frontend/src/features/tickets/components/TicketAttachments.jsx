@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Download, Paperclip, Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Download, Eye, Paperclip, Upload } from 'lucide-react';
 import { apiClient } from '../../../api/client.js';
 import { Alert } from '../../../components/ui/Alert.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { Modal } from '../../../components/ui/Modal.jsx';
 import {
   ATTACHMENT_ACCEPT_ATTR,
   formatDateTime,
@@ -14,7 +15,41 @@ import {
 export function TicketAttachments({ ticketId, attachments = [], canUpload = false, onUploaded }) {
   const [uploading, setUploading] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (preview?.url) {
+        window.URL.revokeObjectURL(preview.url);
+      }
+    };
+  }, [preview]);
+
+  const canPreview = (mime) =>
+    Boolean(mime && (mime.startsWith('image/') || mime === 'application/pdf'));
+
+  async function handlePreview(attachment) {
+    setError('');
+    try {
+      const token = apiClient.getAccessToken();
+      const baseUrl = apiClient.getBaseUrl();
+      const res = await fetch(`${baseUrl}/attachments/${attachment.id}/download`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Não foi possível visualizar o anexo.');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      setPreview({
+        url,
+        name: attachment.originalName,
+        mimeType: attachment.mimeType,
+      });
+    } catch (err) {
+      setError(err?.message || 'Não foi possível visualizar o anexo.');
+    }
+  }
 
   async function handleFileSelect(event) {
     const selected = Array.from(event.target.files || []);
@@ -119,19 +154,54 @@ export function TicketAttachments({ ticketId, attachments = [], canUpload = fals
                   {att.createdAt ? ` • ${formatDateTime(att.createdAt)}` : ''}
                 </p>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={downloadingId === att.id}
-                onClick={() => handleDownload(att)}
-              >
-                <Download className="h-3.5 w-3.5" />
-                Baixar
-              </Button>
+              <div className="flex items-center gap-1.5">
+                {canPreview(att.mimeType) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handlePreview(att)}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Visualizar
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={downloadingId === att.id}
+                  onClick={() => handleDownload(att)}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Baixar
+                </Button>
+              </div>
             </li>
           ))}
         </ul>
       )}
+
+      <Modal
+        open={Boolean(preview)}
+        onClose={() => setPreview(null)}
+        title={preview?.name || 'Pré-visualização'}
+        size="lg"
+      >
+        {preview ? (
+          preview.mimeType === 'application/pdf' ? (
+            <iframe
+              src={preview.url}
+              title={preview.name}
+              className="h-[70vh] w-full rounded border border-[#E2E4DF]"
+            />
+          ) : (
+            <img
+              src={preview.url}
+              alt={preview.name}
+              className="mx-auto max-h-[70vh] rounded border border-[#E2E4DF] object-contain"
+            />
+          )
+        ) : null}
+      </Modal>
     </div>
   );
 }

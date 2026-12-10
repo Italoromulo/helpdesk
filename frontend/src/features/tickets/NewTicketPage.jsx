@@ -26,6 +26,7 @@ export default function NewTicketPage() {
   const [priority, setPriority] = useState('MEDIUM');
   const [assetId, setAssetId] = useState('');
   const [assets, setAssets] = useState([]);
+  const [degradedServices, setDegradedServices] = useState([]);
   const [customFields, setCustomFields] = useState({});
   const [description, setDescription] = useState('');
 
@@ -108,6 +109,15 @@ export default function NewTicketPage() {
       .then((res) => {
         if (!active) return;
         setAssets(res?.data || []);
+      })
+      .catch(() => {
+        // non-critical
+      });
+    apiClient
+      .get('/services')
+      .then((res) => {
+        if (!active) return;
+        setDegradedServices((res?.data || []).filter((s) => s.status !== 'OPERATIONAL'));
       })
       .catch(() => {
         // non-critical
@@ -232,6 +242,20 @@ export default function NewTicketPage() {
           Descreva sua solicitação com clareza para agilizar a triagem e o atendimento técnico.
         </p>
       </div>
+
+      {degradedServices.length > 0 && (
+        <Alert variant="warning" title="Instabilidade conhecida nos serviços">
+          <div className="space-y-1">
+            <p>
+              Os seguintes serviços estão com alerta ativo:{' '}
+              <strong>{degradedServices.map((s) => s.name).join(', ')}</strong>.
+            </p>
+            <Link to="/status" className="inline-block font-semibold underline">
+              Ver Status dos Serviços
+            </Link>
+          </div>
+        </Alert>
+      )}
 
       {submitError && (
         <Alert variant="error" title="Erro ao abrir chamado" onClose={() => setSubmitError('')}>

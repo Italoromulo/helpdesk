@@ -26,6 +26,7 @@ import { TicketSlaPanel } from './components/TicketSlaPanel.jsx';
 import { TicketRatingPanel } from './components/TicketRatingPanel.jsx';
 import { TicketArticlesPanel } from './components/TicketArticlesPanel.jsx';
 import { TicketRelationsPanel } from './components/TicketRelationsPanel.jsx';
+import { TicketTasksPanel } from './components/TicketTasksPanel.jsx';
 import { QuickReplyPicker } from './components/QuickReplyPicker.jsx';
 import { formatDateTime, PRIORITY_OPTIONS } from './ticketUtils.js';
 
@@ -351,6 +352,12 @@ export default function TicketDetailPage() {
             ticket={ticket}
             isRequester={isRequester}
             onRated={loadTicket}
+          />
+
+          <TicketTasksPanel
+            ticket={ticket}
+            user={user}
+            onUpdated={loadTicket}
           />
 
           {/* Comments & Internal Notes */}

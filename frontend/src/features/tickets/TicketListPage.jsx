@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Search, Ticket } from 'lucide-react';
+import { BookmarkPlus, Columns3, List, Plus, Search, Ticket } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
@@ -56,6 +56,57 @@ export default function TicketListPage() {
   const [slaStatus, setSlaStatus] = useState('');
   const [sort, setSort] = useState('createdAt:desc');
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState('table');
+  const [savedViews, setSavedViews] = useState(() => {
+    try {
+      const raw = localStorage.getItem('supportdesk_saved_views');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const handleSaveView = () => {
+    const label = window.prompt('Nome da visão salva (ex.: Críticos abertos):');
+    if (!label || !label.trim()) return;
+    const next = [
+      ...savedViews,
+      {
+        id: String(Date.now()),
+        label: label.trim(),
+        filters: { searchInput, status, priority, categoryId, technicianId, unassigned, slaStatus, sort },
+      },
+    ];
+    setSavedViews(next);
+    try {
+      localStorage.setItem('supportdesk_saved_views', JSON.stringify(next));
+    } catch {
+      // ignore quota error
+    }
+  };
+
+  const handleApplyView = (view) => {
+    const f = view.filters || {};
+    setSearchInput(f.searchInput || '');
+    setStatus(f.status || '');
+    setPriority(f.priority || '');
+    setCategoryId(f.categoryId || '');
+    setTechnicianId(f.technicianId || '');
+    setUnassigned(Boolean(f.unassigned));
+    setSlaStatus(f.slaStatus || '');
+    setSort(f.sort || 'createdAt:desc');
+    setPage(1);
+  };
+
+  const handleDeleteView = (viewId) => {
+    const next = savedViews.filter((v) => v.id !== viewId);
+    setSavedViews(next);
+    try {
+      localStorage.setItem('supportdesk_saved_views', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -280,14 +331,76 @@ export default function TicketListPage() {
           </p>
         </div>
 
-        <Link
-          to="/tickets/new"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-[#0F5C4D] bg-[#0F5C4D] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#0B463B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5C4D] focus-visible:ring-offset-2"
-        >
-          <Plus className="h-4 w-4" />
-          Novo Chamado
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border border-[#E2E4DF] bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={[
+                'inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                viewMode === 'table'
+                  ? 'bg-[#0D5245] text-white'
+                  : 'text-[#57606A] hover:text-[#11161A]',
+              ].join(' ')}
+            >
+              <List className="h-3.5 w-3.5" />
+              Tabela
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('kanban')}
+              className={[
+                'inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                viewMode === 'kanban'
+                  ? 'bg-[#0D5245] text-white'
+                  : 'text-[#57606A] hover:text-[#11161A]',
+              ].join(' ')}
+            >
+              <Columns3 className="h-3.5 w-3.5" />
+              Kanban
+            </button>
+          </div>
+          <Button type="button" variant="secondary" size="sm" onClick={handleSaveView}>
+            <BookmarkPlus className="h-3.5 w-3.5" />
+            Salvar visão
+          </Button>
+          <Link
+            to="/tickets/new"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-[#0F5C4D] bg-[#0F5C4D] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#0B463B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5C4D] focus-visible:ring-offset-2"
+          >
+            <Plus className="h-4 w-4" />
+            Novo Chamado
+          </Link>
+        </div>
       </div>
+
+      {savedViews.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-[#57606A]">Visões salvas:</span>
+          {savedViews.map((v) => (
+            <span
+              key={v.id}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E4DF] bg-white px-3 py-1 text-xs font-medium text-[#11161A]"
+            >
+              <button
+                type="button"
+                onClick={() => handleApplyView(v)}
+                className="hover:text-[#0D5245]"
+              >
+                {v.label}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteView(v.id)}
+                aria-label={`Remover visão ${v.label}`}
+                className="text-[#6E7781] hover:text-[#B42318]"
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="rounded-lg border border-[#E4E5E1] bg-white p-4 shadow-xs">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
@@ -411,37 +524,91 @@ export default function TicketListPage() {
         </Alert>
       )}
 
-      <Table
-        columns={columns}
-        data={tickets}
-        loading={loading}
-        onRowClick={(row) => navigate(`/tickets/${row.id}`)}
-        emptyState={
-          <EmptyState
-            icon={Ticket}
-            title="Nenhum chamado encontrado"
-            description={
-              hasActiveFilters
-                ? 'Tente ajustar os filtros ou termos de busca para encontrar chamados.'
-                : 'Ainda não há chamados registrados nesta visualização.'
-            }
-            action={
-              hasActiveFilters ? (
-                <Button variant="secondary" size="sm" onClick={handleResetFilters}>
-                  Limpar filtros
-                </Button>
-              ) : (
-                <Link
-                  to="/tickets/new"
-                  className="inline-flex h-8 items-center justify-center rounded-md bg-[#0F5C4D] px-3 text-xs font-medium text-white hover:bg-[#0B463B]"
-                >
-                  Abrir primeiro chamado
-                </Link>
-              )
-            }
-          />
-        }
-      />
+      {viewMode === 'kanban' ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {['OPEN', 'IN_PROGRESS', 'WAITING_USER', 'RESOLVED'].map((colStatus) => {
+            const colTickets = tickets.filter((t) => t.status === colStatus);
+            return (
+              <div
+                key={colStatus}
+                className="rounded-lg border border-[#E2E4DF] bg-[#F4F5F2]/70 p-3"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <Badge dot variant={STATUS_VARIANTS[colStatus] || 'default'}>
+                    {STATUS_LABELS[colStatus] || colStatus}
+                  </Badge>
+                  <span className="font-mono text-xs text-[#6E7781]">
+                    {colTickets.length}
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {colTickets.length === 0 ? (
+                    <p className="rounded border border-dashed border-[#D4D6D0] p-4 text-center text-xs text-[#6E7781]">
+                      Sem chamados
+                    </p>
+                  ) : (
+                    colTickets.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigate(`/tickets/${item.id}`)}
+                        className="w-full rounded-md border border-[#E2E4DF] bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0D5245]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-semibold text-[#0D5245]">
+                            {item.protocol}
+                          </span>
+                          <Badge variant={PRIORITY_VARIANTS[item.priority] || 'default'}>
+                            {PRIORITY_LABELS[item.priority] || item.priority}
+                          </Badge>
+                        </div>
+                        <p className="mt-1.5 line-clamp-2 text-xs font-semibold text-[#11161A]">
+                          {item.title}
+                        </p>
+                        <p className="mt-1.5 text-[11px] text-[#6E7781]">
+                          {item.technician?.name || 'Sem técnico'}
+                        </p>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <Table
+          columns={columns}
+          data={tickets}
+          loading={loading}
+          onRowClick={(row) => navigate(`/tickets/${row.id}`)}
+          emptyState={
+            <EmptyState
+              icon={Ticket}
+              title="Nenhum chamado encontrado"
+              description={
+                hasActiveFilters
+                  ? 'Tente ajustar os filtros ou termos de busca para encontrar chamados.'
+                  : 'Ainda não há chamados registrados nesta visualização.'
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+                    Limpar filtros
+                  </Button>
+                ) : (
+                  <Link
+                    to="/tickets/new"
+                    className="inline-flex h-8 items-center justify-center rounded-md bg-[#0F5C4D] px-3 text-xs font-medium text-white hover:bg-[#0B463B]"
+                  >
+                    Abrir primeiro chamado
+                  </Link>
+                )
+              }
+            />
+          }
+        />
+      )}
 
       <Pagination
         page={meta.page}

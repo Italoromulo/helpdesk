@@ -65,6 +65,16 @@ export default function AssetsPage() {
   const isStaff = user?.role === 'ADMIN' || user?.role === 'TECHNICIAN';
 
   const [assets, setAssets] = useState([]);
+  const [licenses, setLicenses] = useState([]);
+  const [activeTab, setActiveTab] = useState('hardware');
+  const [licenseModalOpen, setLicenseModalOpen] = useState(false);
+  const [licenseForm, setLicenseForm] = useState({
+    name: '',
+    vendor: '',
+    totalSeats: 10,
+    usedSeats: 0,
+    expiresAt: '',
+  });
   const [departments, setDepartments] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -131,7 +141,44 @@ export default function AssetsPage() {
 
   useEffect(() => {
     loadAssets();
-  }, [loadAssets]);
+    if (isStaff) {
+      apiClient
+        .get('/licenses')
+        .then((res) => setLicenses(res?.data || []))
+        .catch(() => {});
+    }
+  }, [loadAssets, isStaff]);
+
+  const handleCreateLicense = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await apiClient.post('/licenses', {
+        name: licenseForm.name.trim(),
+        vendor: licenseForm.vendor.trim() || null,
+        totalSeats: Number(licenseForm.totalSeats) || 1,
+        usedSeats: Number(licenseForm.usedSeats) || 0,
+        expiresAt: licenseForm.expiresAt || null,
+      });
+      setLicenseModalOpen(false);
+      setLicenseForm({ name: '', vendor: '', totalSeats: 10, usedSeats: 0, expiresAt: '' });
+      const res = await apiClient.get('/licenses');
+      setLicenses(res?.data || []);
+    } catch (err) {
+      setError(err?.message || 'Não foi possível cadastrar a licença.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteLicense = async (id) => {
+    try {
+      await apiClient.delete(`/licenses/${id}`);
+      setLicenses((prev) => prev.filter((l) => l.id !== id));
+    } catch (err) {
+      setError(err?.message || 'Não foi possível remover a licença.');
+    }
+  };
 
   const openDetail = async (id) => {
     setLoadingDetail(true);
@@ -233,14 +280,50 @@ export default function AssetsPage() {
             </p>
           </div>
           {isStaff ? (
-            <Button type="button" onClick={openCreateModal}>
-              <Plus className="h-4 w-4" />
-              Novo ativo
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-md border border-[#E2E4DF] bg-[#F4F5F2] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('hardware')}
+                  className={[
+                    'rounded px-3 py-1 text-xs font-medium transition-colors',
+                    activeTab === 'hardware'
+                      ? 'bg-white text-[#11161A] shadow-xs'
+                      : 'text-[#57606A]',
+                  ].join(' ')}
+                >
+                  Equipamentos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('licenses')}
+                  className={[
+                    'rounded px-3 py-1 text-xs font-medium transition-colors',
+                    activeTab === 'licenses'
+                      ? 'bg-white text-[#11161A] shadow-xs'
+                      : 'text-[#57606A]',
+                  ].join(' ')}
+                >
+                  Licenças de Software
+                </button>
+              </div>
+              {activeTab === 'hardware' ? (
+                <Button type="button" onClick={openCreateModal}>
+                  <Plus className="h-4 w-4" />
+                  Novo ativo
+                </Button>
+              ) : (
+                <Button type="button" onClick={() => setLicenseModalOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  Nova licença
+                </Button>
+              )}
+            </div>
           ) : null}
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
+        {activeTab === 'hardware' ? (
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
           <div className="md:col-span-6">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E7781]" />
@@ -293,11 +376,65 @@ export default function AssetsPage() {
             </Select>
           </div>
         </div>
+        ) : null}
       </section>
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
-      {loading ? (
+      {activeTab === 'licenses' && isStaff ? (
+        <div className="overflow-hidden rounded-lg border border-[#E2E4DF] bg-white">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-[#E2E4DF] text-sm">
+              <thead className="bg-[#F4F5F2] text-left text-xs font-semibold uppercase tracking-wider text-[#57606A]">
+                <tr>
+                  <th className="px-4 py-3">Software</th>
+                  <th className="px-4 py-3">Fornecedor</th>
+                  <th className="px-4 py-3">Assentos em uso</th>
+                  <th className="px-4 py-3">Vencimento</th>
+                  <th className="px-4 py-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E4DF]">
+                {licenses.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-6 text-center text-xs text-[#6E7781]">
+                      Nenhuma licença de software cadastrada.
+                    </td>
+                  </tr>
+                ) : (
+                  licenses.map((lic) => {
+                    const wAlert = getWarrantyAlert(lic.expiresAt);
+                    return (
+                      <tr key={lic.id}>
+                        <td className="px-4 py-3 font-medium text-[#11161A]">{lic.name}</td>
+                        <td className="px-4 py-3 text-[#57606A]">{lic.vendor || '—'}</td>
+                        <td className="px-4 py-3 font-mono text-xs text-[#11161A]">
+                          {lic.usedSeats} / {lic.totalSeats}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2 text-xs text-[#57606A]">
+                            <span>{lic.expiresAt ? toDateInput(lic.expiresAt) : 'Perpétua'}</span>
+                            {wAlert ? <Badge variant={wAlert.variant}>{wAlert.label}</Badge> : null}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleDeleteLicense(lic.id)}
+                          >
+                            Remover
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : loading ? (
         <div className="h-48 animate-pulse rounded-lg border border-[#E4E5E1] bg-white" />
       ) : assets.length === 0 ? (
         <EmptyState
@@ -536,6 +673,58 @@ export default function AssetsPage() {
             ) : null}
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={licenseModalOpen}
+        onClose={() => setLicenseModalOpen(false)}
+        title="Cadastrar licença de software"
+      >
+        <form onSubmit={handleCreateLicense} className="space-y-4">
+          <Input
+            label="Nome do software"
+            value={licenseForm.name}
+            onChange={(e) => setLicenseForm((p) => ({ ...p, name: e.target.value }))}
+            placeholder="Ex.: Microsoft 365 Business"
+            required
+          />
+          <Input
+            label="Fornecedor"
+            value={licenseForm.vendor}
+            onChange={(e) => setLicenseForm((p) => ({ ...p, vendor: e.target.value }))}
+            placeholder="Ex.: Microsoft"
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Total de assentos"
+              type="number"
+              min={1}
+              value={licenseForm.totalSeats}
+              onChange={(e) => setLicenseForm((p) => ({ ...p, totalSeats: e.target.value }))}
+            />
+            <Input
+              label="Assentos em uso"
+              type="number"
+              min={0}
+              value={licenseForm.usedSeats}
+              onChange={(e) => setLicenseForm((p) => ({ ...p, usedSeats: e.target.value }))}
+            />
+          </div>
+          <Input
+            label="Data de renovação / vencimento"
+            type="date"
+            value={licenseForm.expiresAt}
+            onChange={(e) => setLicenseForm((p) => ({ ...p, expiresAt: e.target.value }))}
+          />
+          <div className="flex justify-end gap-2 border-t border-[#E2E4DF] pt-4">
+            <Button type="button" variant="secondary" onClick={() => setLicenseModalOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={saving}>
+              Salvar licença
+            </Button>
+          </div>
+        </form>
       </Modal>
 
       <Modal

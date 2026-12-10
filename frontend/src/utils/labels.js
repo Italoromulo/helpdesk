@@ -97,6 +97,9 @@ export const AUDIT_ACTION_LABELS = {
   TICKET_MERGED: 'Chamado mesclado',
   AUTH_2FA_ENABLED: '2FA ativado',
   AUTH_2FA_DISABLED: '2FA desativado',
+  SERVICE_STATUS_UPDATED: 'Status de serviço atualizado',
+  PROBLEM_CREATED: 'Problema ITIL registrado',
+  WEBHOOK_CREATED: 'Webhook configurado',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -215,4 +218,30 @@ export const APPROVAL_STATUS_VARIANTS = {
   PENDING: 'warning',
   APPROVED: 'success',
   REJECTED: 'danger',
+};
+
+export const SERVICE_HEALTH_LABELS = {
+  OPERATIONAL: 'Operacional',
+  DEGRADED: 'Degradado',
+  OUTAGE: 'Indisponível',
+  MAINTENANCE: 'Manutenção',
+};
+
+export const SERVICE_HEALTH_VARIANTS = {
+  OPERATIONAL: 'success',
+  DEGRADED: 'warning',
+  OUTAGE: 'danger',
+  MAINTENANCE: 'info',
+};
+
+export const PROBLEM_STATUS_LABELS = {
+  OPEN: 'Aberto',
+  INVESTIGATING: 'Em investigação',
+  RESOLVED: 'Resolvido',
+};
+
+export const PROBLEM_STATUS_VARIANTS = {
+  OPEN: 'danger',
+  INVESTIGATING: 'warning',
+  RESOLVED: 'success',
 };

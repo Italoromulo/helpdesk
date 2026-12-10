@@ -1783,6 +1783,28 @@ export const openApiSpec = {
         responses: { 200: { description: 'Access token and user' } },
       },
     },
+    '/api/services': {
+      get: { tags: ['Status Page'], summary: 'List service health components', security: bearerAuth, responses: { 200: { description: 'Service components' } } },
+      post: { tags: ['Status Page'], summary: 'Create service component (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 201: { description: 'Created' } } },
+    },
+    '/api/problems': {
+      get: { tags: ['Problems'], summary: 'List ITIL problem records (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 200: { description: 'Problems list' } } },
+      post: { tags: ['Problems'], summary: 'Create ITIL problem record (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 201: { description: 'Created' } } },
+    },
+    '/api/webhooks': {
+      get: { tags: ['Webhooks'], summary: 'List outbound webhooks (ADMIN)', security: bearerAuth, responses: { 200: { description: 'Webhooks list' } } },
+      post: { tags: ['Webhooks'], summary: 'Create outbound webhook (ADMIN)', security: bearerAuth, responses: { 201: { description: 'Created' } } },
+    },
+    '/api/integrations/inbound-email': {
+      post: { tags: ['Integrations'], summary: 'Convert inbound email payload into ticket or comment (ADMIN)', security: bearerAuth, responses: { 201: { description: 'Ticket created' } } },
+    },
+    '/api/licenses': {
+      get: { tags: ['Assets'], summary: 'List software licenses (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 200: { description: 'Licenses list' } } },
+      post: { tags: ['Assets'], summary: 'Create software license (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 201: { description: 'Created' } } },
+    },
+    '/api/tickets/{id}/tasks': {
+      post: { tags: ['Tickets'], summary: 'Add checklist task to ticket (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 201: { description: 'Task created' } } },
+    },
   },
 };
 
