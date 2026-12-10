@@ -267,6 +267,105 @@ export async function seedDatabase(prisma) {
         status: 'PUBLISHED',
         visibility: 'INTERNAL',
       },
+      {
+        title: 'Computador ou notebook não liga',
+        slug: 'computador-ou-notebook-nao-liga',
+        summary: 'Verificações básicas de cabo de energia, fonte, tomada e carregador antes de abrir chamado.',
+        content:
+          '1. Verifique se o cabo de força está firme na tomada e na fonte/gabinete.\n2. Teste outra tomada ou remova filtros de linha/benjamins.\n3. Em desktops, confira se a chave traseira da fonte (I / O) está na posição ligada (I).\n4. Em notebooks, conecte o carregador por 10 minutos e observe se o LED de carga acende; tente segurar o botão power por 15 segundos.\n5. Se não houver sinal de energia, abra um chamado informando o código patrimonial do equipamento.',
+        categoryName: 'Hardware',
+        tags: ['hardware', 'energia', 'pc', 'notebook'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Monitor sem imagem ("Sem sinal")',
+        slug: 'monitor-sem-imagem-sem-sinal',
+        summary: 'Passo a passo para conferir cabos de vídeo, entrada do monitor e atalho de projeção.',
+        content:
+          '1. Confira se o monitor está ligado na tomada e com o LED indicador aceso.\n2. Verifique e reconecte o cabo HDMI/DisplayPort nas duas pontas.\n3. Pressione o botão de seleção de entrada (Input/Source) no monitor.\n4. Pressione Win + P no Windows e selecione Estender ou Duplicar.',
+        categoryName: 'Hardware',
+        tags: ['monitor', 'video', 'cabo', 'hdmi'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Impressora não imprime ou fila travada',
+        slug: 'impressora-nao-imprime-fila-travada',
+        summary: 'Como destravar documentos pendentes e checar conexão da impressora.',
+        content:
+          '1. Verifique se há papel na bandeja, atolamento ou luz vermelha piscando.\n2. Confira se a impressora está conectada ao cabo de rede/USB ou Wi-Fi correto.\n3. No computador, abra Impressoras e Scanners, limpe os documentos pendentes na fila e envie uma página de teste.',
+        categoryName: 'Hardware',
+        tags: ['impressora', 'fila', 'papel'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Sem acesso à internet ou Wi-Fi corporativo',
+        slug: 'sem-acesso-internet-wifi-corporativo',
+        summary: 'Diagnóstico rápido para falhas de conexão Wi-Fi ou rede cabeada.',
+        content:
+          '1. Verifique se o Modo Avião está desativado e se está conectado na rede corporativa correta (não na rede de visitantes).\n2. Caso use cabo de rede, confira se o LED da porta RJ-45 está piscando.\n3. Desconecte e reconecte o Wi-Fi ou reinicie o computador.\n4. Teste se apenas um site específico não abre ou se toda a navegação falhou.',
+        categoryName: 'Rede e Internet',
+        tags: ['wifi', 'rede', 'internet'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Lentidão extrema ou queda em chamadas de vídeo',
+        slug: 'lentidao-ou-queda-chamadas-video',
+        summary: 'Boas práticas para melhorar estabilidade de áudio e vídeo em reuniões.',
+        content:
+          '1. Feche abas pesadas, downloads ou sincronizações em nuvem temporariamente.\n2. Se possível, conecte via cabo de rede em vez de Wi-Fi.\n3. Desative temporariamente a câmera para priorizar o áudio durante a reunião.',
+        categoryName: 'Rede e Internet',
+        tags: ['rede', 'meet', 'teams', 'reuniao'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Sistema travado ou aplicativo não responde',
+        slug: 'sistema-travado-aplicativo-nao-responde',
+        summary: 'Como encerrar um programa travado com segurança sem perder outros trabalhos.',
+        content:
+          '1. Aguarde 30 segundos antes de forçar o fechamento para evitar perda de dados.\n2. Pressione Ctrl + Shift + Esc para abrir o Gerenciador de Tarefas e finalize apenas o programa travado.\n3. Caso o problema persista após reiniciar o computador, anexe um print da mensagem de erro no chamado.',
+        categoryName: 'Software',
+        tags: ['software', 'travamento', 'sistema'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Solicitação de instalação de novo software',
+        slug: 'solicitacao-instalacao-novo-software',
+        summary: 'Informações necessárias para agilizar a aprovação e instalação de aplicativos.',
+        content:
+          '1. Verifique se o programa já está disponível no catálogo interno da empresa.\n2. Ao abrir o chamado, informe o nome exato do software, versão necessária e justificativa de uso para aprovação.',
+        categoryName: 'Software',
+        tags: ['instalacao', 'licenca', 'software'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Caixa de e-mail cheia ou não envia mensagens',
+        slug: 'caixa-email-cheia-nao-envia',
+        summary: 'Como liberar espaço na caixa postal e lidar com anexos grandes.',
+        content:
+          '1. Esvazie as pastas Itens Excluídos e Lixo Eletrônico.\n2. Ordene a caixa de entrada por tamanho e arquive mensagens com anexos acima de 10 MB.\n3. Lembre-se de que anexos muito grandes devem ser compartilhados via link na nuvem corporativa.',
+        categoryName: 'E-mail',
+        tags: ['email', 'armazenamento', 'anexo'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
+      {
+        title: 'Microfone ou fone não funciona em reuniões',
+        slug: 'microfone-ou-fone-nao-funciona-reunioes',
+        summary: 'Checklist rápido de áudio, dispositivo padrão e permissões do navegador.',
+        content:
+          '1. Confira se o cabo USB/P2 do headset está bem conectado e se não há botão físico de Mute ativado no fio.\n2. Clique no ícone de alto-falante do sistema e selecione o headset como dispositivo de entrada e saída padrão.\n3. Verifique se o navegador ou aplicativo de reunião tem permissão de acesso ao microfone.',
+        categoryName: 'Telefonia',
+        tags: ['audio', 'microfone', 'headset', 'telefonia'],
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+      },
     ];
 
     for (const article of DEFAULT_KB_ARTICLES) {
