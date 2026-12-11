@@ -74,6 +74,26 @@ router.patch(
   }),
   async (req, res, next) => {
     try {
+      const existing = await prisma.softwareLicense.findUnique({
+        where: { id: req.params.id },
+      });
+      if (!existing) {
+        return res.status(404).json({
+          error: { code: 'LICENSE_NOT_FOUND', message: 'Licença não encontrada.' },
+        });
+      }
+
+      const nextTotal = req.body.totalSeats ?? existing.totalSeats;
+      const nextUsed = req.body.usedSeats ?? existing.usedSeats;
+      if (nextUsed > nextTotal) {
+        return res.status(400).json({
+          error: {
+            code: 'INVALID_SEAT_COUNT',
+            message: 'Assentos em uso não podem exceder o total de assentos.',
+          },
+        });
+      }
+
       const data = await prisma.softwareLicense.update({
         where: { id: req.params.id },
         data: {
@@ -83,9 +103,9 @@ router.patch(
             : {}),
         },
       });
-      res.status(200).json({ data });
+      return res.status(200).json({ data });
     } catch (err) {
-      next(err);
+      return next(err);
     }
   }
 );

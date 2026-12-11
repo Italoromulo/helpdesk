@@ -20,10 +20,17 @@ router.post(
     try {
       const ticket = await prisma.ticket.findUnique({
         where: { id: req.params.id },
-        select: { id: true },
+        select: { id: true, status: true },
       });
       if (!ticket) {
         throw new AppError('Chamado não encontrado.', 404, 'TICKET_NOT_FOUND');
+      }
+      if (ticket.status === 'CLOSED' || ticket.status === 'CANCELLED') {
+        throw new AppError(
+          'Não é possível alterar tarefas de um chamado fechado ou cancelado.',
+          400,
+          'TICKET_INTERACTION_BLOCKED'
+        );
       }
       const count = await prisma.ticketTask.count({ where: { ticketId: ticket.id } });
       const data = await prisma.ticketTask.create({
@@ -53,9 +60,17 @@ router.patch(
     try {
       const existing = await prisma.ticketTask.findUnique({
         where: { id: req.params.taskId },
+        include: { ticket: { select: { status: true } } },
       });
       if (!existing || existing.ticketId !== req.params.id) {
         throw new AppError('Subtarefa não encontrada.', 404, 'TASK_NOT_FOUND');
+      }
+      if (existing.ticket.status === 'CLOSED' || existing.ticket.status === 'CANCELLED') {
+        throw new AppError(
+          'Não é possível alterar tarefas de um chamado fechado ou cancelado.',
+          400,
+          'TICKET_INTERACTION_BLOCKED'
+        );
       }
       const data = await prisma.ticketTask.update({
         where: { id: req.params.taskId },
@@ -87,9 +102,17 @@ router.delete(
     try {
       const existing = await prisma.ticketTask.findUnique({
         where: { id: req.params.taskId },
+        include: { ticket: { select: { status: true } } },
       });
       if (!existing || existing.ticketId !== req.params.id) {
         throw new AppError('Subtarefa não encontrada.', 404, 'TASK_NOT_FOUND');
+      }
+      if (existing.ticket.status === 'CLOSED' || existing.ticket.status === 'CANCELLED') {
+        throw new AppError(
+          'Não é possível remover tarefas de um chamado fechado ou cancelado.',
+          400,
+          'TICKET_INTERACTION_BLOCKED'
+        );
       }
       await prisma.ticketTask.delete({ where: { id: req.params.taskId } });
       res.status(200).json({ deleted: true });

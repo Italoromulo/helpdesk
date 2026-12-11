@@ -1237,6 +1237,14 @@ export const ticketsService = {
       );
     }
 
+    if (target.status === 'CLOSED' || target.status === 'CANCELLED') {
+      throw new AppError(
+        'Não é possível mesclar para um chamado destino fechado ou cancelado.',
+        400,
+        'MERGE_TARGET_CLOSED'
+      );
+    }
+
     const updatedSource = await prisma.$transaction(async (tx) => {
       if (source.comments.length > 0) {
         await tx.ticketComment.createMany({

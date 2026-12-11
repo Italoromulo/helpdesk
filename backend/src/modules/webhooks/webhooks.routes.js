@@ -9,6 +9,33 @@ import { getRequestMeta } from '../../utils/http.js';
 const router = Router();
 router.use(authenticate, requireRole('ADMIN'));
 
+function isSafeWebhookUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.startsWith('127.') ||
+      host.startsWith('169.254.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      host.endsWith('.local')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 router.get('/', async (_req, res, next) => {
   try {
     const data = await prisma.webhookEndpoint.findMany({
@@ -33,7 +60,10 @@ router.post(
   validate({
     body: z.object({
       name: z.string().trim().min(2).max(100),
-      url: z.string().url('URL inválida'),
+      url: z
+        .string()
+        .url('URL inválida')
+        .refine(isSafeWebhookUrl, 'URL de webhook não permitida (endereços internos/locais bloqueados)'),
       events: z.array(z.string().trim().min(1)).min(1),
       secret: z.string().trim().max(128).nullable().optional(),
       active: z.boolean().default(true),
