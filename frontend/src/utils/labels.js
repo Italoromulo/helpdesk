@@ -100,6 +100,8 @@ export const AUDIT_ACTION_LABELS = {
   SERVICE_STATUS_UPDATED: 'Status de serviço atualizado',
   PROBLEM_CREATED: 'Problema ITIL registrado',
   WEBHOOK_CREATED: 'Webhook configurado',
+  CHANGE_CREATED: 'Mudança ITIL agendada',
+  ASSET_CUSTODY_ACCEPTED: 'Termo de ativo aceito',
 };
 
 export const AUDIT_ENTITY_LABELS = {
@@ -244,4 +246,22 @@ export const PROBLEM_STATUS_VARIANTS = {
   OPEN: 'danger',
   INVESTIGATING: 'warning',
   RESOLVED: 'success',
+};
+
+export const CHANGE_STATUS_LABELS = {
+  DRAFT: 'Rascunho',
+  SCHEDULED: 'Agendada',
+  IN_PROGRESS: 'Em execução',
+  COMPLETED: 'Concluída',
+  ROLLED_BACK: 'Revertida',
+  CANCELLED: 'Cancelada',
+};
+
+export const CHANGE_STATUS_VARIANTS = {
+  DRAFT: 'neutral',
+  SCHEDULED: 'info',
+  IN_PROGRESS: 'warning',
+  COMPLETED: 'success',
+  ROLLED_BACK: 'danger',
+  CANCELLED: 'default',
 };

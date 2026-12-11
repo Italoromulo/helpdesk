@@ -66,7 +66,12 @@ const TICKET_SUMMARY_INCLUDE = {
     },
   },
   requester: {
-    select: USER_PUBLIC_SELECT,
+    select: {
+      ...USER_PUBLIC_SELECT,
+      department: {
+        select: { id: true, name: true, approverId: true },
+      },
+    },
   },
   technician: {
     select: USER_PUBLIC_SELECT,
@@ -1098,11 +1103,27 @@ export const ticketsService = {
         status: true,
         requesterId: true,
         approvalStatus: true,
+        requester: {
+          select: {
+            department: { select: { approverId: true } },
+          },
+        },
       },
     });
 
     if (!existing) {
       throw new AppError('Chamado não encontrado.', 404, 'TICKET_NOT_FOUND');
+    }
+
+    const isDeptApprover =
+      Boolean(existing.requester?.department?.approverId) &&
+      existing.requester.department.approverId === user.id;
+    if (user.role !== 'ADMIN' && !isDeptApprover) {
+      throw new AppError(
+        'Apenas administradores ou o aprovador do departamento podem decidir esta solicitação.',
+        403,
+        'FORBIDDEN'
+      );
     }
 
     if (existing.approvalStatus !== 'PENDING') {

@@ -5,6 +5,7 @@ import { validate } from '../../middlewares/validate.js';
 import { prisma } from '../../config/prisma.js';
 import { auditService } from '../../services/audit.service.js';
 import { getRequestMeta } from '../../utils/http.js';
+import { webhooksService } from './webhooks.service.js';
 
 const router = Router();
 router.use(authenticate, requireRole('ADMIN'));
@@ -150,6 +151,39 @@ router.delete(
       res.status(200).json({ deleted: true });
     } catch (err) {
       next(err);
+    }
+  }
+);
+
+router.get('/deliveries', async (_req, res, next) => {
+  try {
+    const data = await prisma.webhookDelivery.findMany({
+      take: 30,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        webhook: { select: { id: true, name: true, url: true } },
+      },
+    });
+    res.status(200).json({ data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post(
+  '/deliveries/:id/retry',
+  validate({ params: z.object({ id: z.string().uuid() }) }),
+  async (req, res, next) => {
+    try {
+      const result = await webhooksService.retryDelivery(req.params.id);
+      if (!result) {
+        return res.status(404).json({
+          error: { code: 'DELIVERY_NOT_FOUND', message: 'Entrega não encontrada.' },
+        });
+      }
+      return res.status(200).json({ data: result });
+    } catch (err) {
+      return next(err);
     }
   }
 );

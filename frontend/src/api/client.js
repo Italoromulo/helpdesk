@@ -179,10 +179,6 @@ export const apiClient = {
     window.URL.revokeObjectURL(url);
   },
 
-  getAccessToken() {
-    return accessToken;
-  },
-
   getBaseUrl() {
     return BASE_URL;
   },

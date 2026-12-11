@@ -1805,6 +1805,19 @@ export const openApiSpec = {
     '/api/tickets/{id}/tasks': {
       post: { tags: ['Tickets'], summary: 'Add checklist task to ticket (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 201: { description: 'Task created' } } },
     },
+    '/api/changes': {
+      get: { tags: ['Changes'], summary: 'List ITIL change requests (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 200: { description: 'Changes list' } } },
+      post: { tags: ['Changes'], summary: 'Schedule ITIL change request (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 201: { description: 'Change created' } } },
+    },
+    '/api/assets/{id}/accept-custody': {
+      post: { tags: ['Assets'], summary: 'Accept digital custody term for assigned asset', security: bearerAuth, responses: { 200: { description: 'Custody accepted' } } },
+    },
+    '/api/users/me/availability': {
+      patch: { tags: ['Users'], summary: 'Update own on-call shift and out-of-office availability (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/webhooks/deliveries': {
+      get: { tags: ['Webhooks'], summary: 'List webhook delivery logs (ADMIN)', security: bearerAuth, responses: { 200: { description: 'Delivery logs' } } },
+    },
   },
 };
 

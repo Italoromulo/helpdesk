@@ -59,3 +59,11 @@ export const updateUserStatusSchema = {
     active: z.boolean(),
   }),
 };
+
+export const updateAvailabilitySchema = {
+  body: z.object({
+    isAvailable: z.boolean().optional(),
+    unavailableUntil: z.string().datetime().nullable().optional(),
+    onCallShift: z.string().trim().max(80).nullable().optional(),
+  }),
+};

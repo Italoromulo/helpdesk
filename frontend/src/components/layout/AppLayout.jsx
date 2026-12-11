@@ -21,6 +21,7 @@ import {
   KeyRound,
   Activity,
   AlertTriangle,
+  CalendarClock,
 } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
@@ -38,6 +39,7 @@ function getPageContext(pathname) {
   if (pathname.startsWith('/assets')) return 'Ativos de TI';
   if (pathname.startsWith('/status')) return 'Status dos Serviços';
   if (pathname.startsWith('/problems')) return 'Problemas ITIL';
+  if (pathname.startsWith('/changes')) return 'Mudanças ITIL';
   if (pathname.startsWith('/security')) return 'Segurança e 2FA';
   if (pathname.startsWith('/notifications')) return 'Notificações';
   if (pathname.startsWith('/admin/dashboard')) return 'Painel Executivo';
@@ -144,6 +146,11 @@ export function AppLayout({ children }) {
             to: '/problems',
             label: 'Problemas ITIL',
             icon: AlertTriangle,
+          },
+          {
+            to: '/changes',
+            label: 'Mudanças ITIL',
+            icon: CalendarClock,
           },
         ]
       : []),

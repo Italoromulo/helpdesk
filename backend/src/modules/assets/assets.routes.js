@@ -39,4 +39,10 @@ router.patch(
   assetsController.update
 );
 
+router.post(
+  '/:id/accept-custody',
+  validate({ params: assetIdParamsSchema }),
+  assetsController.acceptCustody
+);
+
 export default router;

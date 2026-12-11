@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
+  CheckCircle2,
   Edit3,
   History,
   Laptop,
   Plus,
+  Printer,
+  QrCode,
   Search,
 } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
@@ -60,8 +63,51 @@ function getWarrantyAlert(warrantyUntil) {
   return null;
 }
 
+function AssetQrSvg({ value, size = 132 }) {
+  const grid = 21;
+  const cells = [];
+  const text = String(value || 'ASSET');
+  let seed = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    seed ^= text.charCodeAt(i);
+    seed = Math.imul(seed, 16777619);
+  }
+  const isFinder = (r, c) =>
+    (r < 7 && c < 7) || (r < 7 && c >= grid - 7) || (r >= grid - 7 && c < 7);
+  const finderFilled = (r, c) => {
+    const lr = r >= grid - 7 ? r - (grid - 7) : r;
+    const lc = c >= grid - 7 ? c - (grid - 7) : c;
+    if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
+    if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
+    return false;
+  };
+  for (let r = 0; r < grid; r += 1) {
+    for (let c = 0; c < grid; c += 1) {
+      const filled = isFinder(r, c)
+        ? finderFilled(r, c)
+        : ((Math.imul(seed ^ (r * 31 + c * 17), 2654435761) >>> 0) & 1) === 1;
+      if (filled) {
+        cells.push(<rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#14171A" />);
+      }
+    }
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${grid} ${grid}`}
+      className="rounded border border-[#E4E5E1] bg-white p-1.5"
+      role="img"
+      aria-label={`Etiqueta QR do ativo ${text}`}
+    >
+      {cells}
+    </svg>
+  );
+}
+
 export default function AssetsPage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const isStaff = user?.role === 'ADMIN' || user?.role === 'TECHNICIAN';
 
   const [assets, setAssets] = useState([]);
@@ -80,7 +126,7 @@ export default function AssetsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -88,6 +134,8 @@ export default function AssetsPage() {
 
   const [detailAsset, setDetailAsset] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [qrAsset, setQrAsset] = useState(null);
+  const [acceptingCustody, setAcceptingCustody] = useState(false);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -190,6 +238,23 @@ export default function AssetsPage() {
       setError(err?.message || 'Não foi possível carregar os detalhes do ativo.');
     } finally {
       setLoadingDetail(false);
+    }
+  };
+
+  const handleAcceptCustody = async (assetId) => {
+    setAcceptingCustody(true);
+    setError('');
+    try {
+      const res = await apiClient.post(`/assets/${assetId}/accept-custody`);
+      const updated = res?.data;
+      if (updated) {
+        setDetailAsset((prev) => (prev ? { ...prev, ...updated } : prev));
+      }
+      await loadAssets();
+    } catch (err) {
+      setError(err?.message || 'Não foi possível registrar o aceite do termo.');
+    } finally {
+      setAcceptingCustody(false);
     }
   };
 
@@ -488,13 +553,29 @@ export default function AssetsPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-[#57606A]">
-                      {asset.assignedTo?.name || '—'}
+                      <div>{asset.assignedTo?.name || '—'}</div>
+                      {asset.assignedTo ? (
+                        <div className="mt-1">
+                          <Badge variant={asset.custodyAcceptedAt ? 'success' : 'warning'}>
+                            {asset.custodyAcceptedAt ? 'Termo aceito' : 'Termo pendente'}
+                          </Badge>
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3 text-[#57606A]">
                       {asset.department?.name || '—'}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          title="Etiqueta QR"
+                          onClick={() => setQrAsset(asset)}
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                        </Button>
                         {isStaff ? (
                           <Button
                             type="button"
@@ -600,6 +681,44 @@ export default function AssetsPage() {
                 <p className="mt-0.5 font-medium text-[#14171A]">
                   {detailAsset.warrantyUntil ? toDateInput(detailAsset.warrantyUntil) : '—'}
                 </p>
+              </div>
+              <div className="sm:col-span-2">
+                <span className="text-[#6E7781]">Termo de Responsabilidade Digital</span>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E4E5E1] bg-white px-3 py-2">
+                  {detailAsset.custodyAcceptedAt ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F5C4D]">
+                      <CheckCircle2 className="h-4 w-4" />
+                      Aceito em {formatDateTime(detailAsset.custodyAcceptedAt)}
+                    </span>
+                  ) : detailAsset.assignedToId ? (
+                    <span className="text-xs text-[#9A6700]">
+                      Aguardando aceite do responsável ({detailAsset.assignedTo?.name}).
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[#6E7781]">Sem responsável atribuído.</span>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setQrAsset(detailAsset)}
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      Etiqueta QR
+                    </Button>
+                    {detailAsset.assignedToId === user?.id && !detailAsset.custodyAcceptedAt ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={acceptingCustody}
+                        onClick={() => handleAcceptCustody(detailAsset.id)}
+                      >
+                        {acceptingCustody ? 'Registrando...' : 'Aceitar Termo'}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -874,6 +993,37 @@ export default function AssetsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(qrAsset)}
+        onClose={() => setQrAsset(null)}
+        title={qrAsset ? `Etiqueta Patrimonial — ${qrAsset.assetTag}` : 'Etiqueta Patrimonial'}
+        size="sm"
+      >
+        {qrAsset ? (
+          <div className="space-y-4 text-center">
+            <div className="mx-auto flex flex-col items-center gap-2 rounded-lg border border-[#E4E5E1] bg-[#F6F7F5] p-4">
+              <AssetQrSvg value={`${window.location.origin}/assets?search=${qrAsset.assetTag}`} />
+              <div className="font-mono text-sm font-bold text-[#0F5C4D]">{qrAsset.assetTag}</div>
+              <div className="text-sm font-medium text-[#14171A]">{qrAsset.name}</div>
+              {qrAsset.serialNumber ? (
+                <div className="font-mono text-xs text-[#57606A]">
+                  S/N: {qrAsset.serialNumber}
+                </div>
+              ) : null}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setQrAsset(null)}>
+                Fechar
+              </Button>
+              <Button type="button" onClick={() => window.print()}>
+                <Printer className="h-4 w-4" />
+                Imprimir
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

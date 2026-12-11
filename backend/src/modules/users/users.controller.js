@@ -69,6 +69,15 @@ export const usersController = {
       return next(err);
     }
   },
+
+  async updateMyAvailability(req, res, next) {
+    try {
+      const user = await usersService.updateAvailability(req.user.id, req.body);
+      return res.status(200).json({ user });
+    } catch (err) {
+      return next(err);
+    }
+  },
 };
 
 export default usersController;

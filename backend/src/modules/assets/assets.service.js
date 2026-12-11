@@ -239,7 +239,12 @@ export const assetsService = {
           ? { departmentId: payload.departmentId || null }
           : {}),
         ...(payload.assignedToId !== undefined
-          ? { assignedToId: payload.assignedToId || null }
+          ? {
+              assignedToId: payload.assignedToId || null,
+              ...((payload.assignedToId || null) !== existing.assignedToId
+                ? { custodyAcceptedAt: null, custodyAcceptedByIp: null }
+                : {}),
+            }
           : {}),
         ...(payload.purchaseDate !== undefined
           ? { purchaseDate: parseOptionalDate(payload.purchaseDate) }
@@ -327,5 +332,54 @@ export const assetsService = {
     });
 
     return updated;
+  },
+
+  async acceptCustody(id, user, meta = {}) {
+    const asset = await prisma.asset.findUnique({ where: { id } });
+    if (!asset) {
+      throw new AppError('Ativo não encontrado.', 404, 'ASSET_NOT_FOUND');
+    }
+    if (asset.assignedToId !== user.id) {
+      throw new AppError(
+        'Apenas o colaborador responsável pode aceitar o termo deste ativo.',
+        403,
+        'FORBIDDEN'
+      );
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const saved = await tx.asset.update({
+        where: { id },
+        data: {
+          custodyAcceptedAt: new Date(),
+          custodyAcceptedByIp: meta.ipAddress || null,
+        },
+        include: ASSET_INCLUDE,
+      });
+
+      await tx.assetMovement.create({
+        data: {
+          assetId: id,
+          actorId: user.id,
+          type: 'UPDATED',
+          description: `Termo de responsabilidade aceito por ${user.name || user.email}`,
+        },
+      });
+
+      await auditService.log(
+        {
+          actorId: user.id,
+          action: 'ASSET_CUSTODY_ACCEPTED',
+          entityType: 'Asset',
+          entityId: id,
+          metadata: { assetTag: asset.assetTag },
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        },
+        tx
+      );
+
+      return saved;
+    });
   },
 };

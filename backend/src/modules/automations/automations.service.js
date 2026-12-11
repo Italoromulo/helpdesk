@@ -42,8 +42,14 @@ function matchesRule(rule, ticket) {
 }
 
 async function pickLeastLoadedTechnician() {
+  const now = new Date();
   const technicians = await prisma.user.findMany({
-    where: { role: 'TECHNICIAN', active: true },
+    where: {
+      role: 'TECHNICIAN',
+      active: true,
+      isAvailable: true,
+      OR: [{ unavailableUntil: null }, { unavailableUntil: { lte: now } }],
+    },
     select: {
       id: true,
       name: true,

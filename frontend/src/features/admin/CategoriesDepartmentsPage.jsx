@@ -73,6 +73,7 @@ export default function CategoriesDepartmentsPage() {
     departments: [],
     quickReplies: [],
   });
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -86,6 +87,7 @@ export default function CategoriesDepartmentsPage() {
   const [qrIsInternal, setQrIsInternal] = useState(false);
   const [catRequiresApproval, setCatRequiresApproval] = useState(false);
   const [catFormFields, setCatFormFields] = useState([]);
+  const [deptApproverId, setDeptApproverId] = useState('');
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
@@ -97,16 +99,18 @@ export default function CategoriesDepartmentsPage() {
     setLoading(true);
     setError('');
     try {
-      const [catRes, deptRes, qrRes] = await Promise.all([
+      const [catRes, deptRes, qrRes, usersRes] = await Promise.all([
         apiClient.get('/categories?includeInactive=true'),
         apiClient.get('/departments?includeInactive=true'),
         apiClient.get('/quick-replies?includeInactive=true').catch(() => ({ data: [] })),
+        apiClient.get('/users?limit=100').catch(() => ({ data: [] })),
       ]);
       setItemsByTab({
         categories: catRes?.data || [],
         departments: deptRes?.data || [],
         quickReplies: qrRes?.data || [],
       });
+      setUsers((usersRes?.data || []).filter((u) => u.active !== false));
     } catch (err) {
       setError(err?.message || 'Não foi possível carregar as configurações.');
     } finally {
@@ -126,6 +130,7 @@ export default function CategoriesDepartmentsPage() {
     setQrIsInternal(false);
     setCatRequiresApproval(false);
     setCatFormFields([]);
+    setDeptApproverId('');
     setFormError('');
     setModalOpen(true);
   }
@@ -137,6 +142,7 @@ export default function CategoriesDepartmentsPage() {
     setQrCategoryId(item.categoryId || '');
     setQrIsInternal(Boolean(item.isInternal));
     setCatRequiresApproval(Boolean(item.requiresApproval));
+    setDeptApproverId(item.approverId || item.approver?.id || '');
     setCatFormFields(
       Array.isArray(item.formSchema)
         ? item.formSchema.map((f) => ({
@@ -213,6 +219,7 @@ export default function CategoriesDepartmentsPage() {
           : {
               name: trimmedName,
               description: trimmedDescription || null,
+              approverId: deptApproverId || null,
             };
 
       if (activeTab === 'quickReplies' && trimmedDescription.length < 3) {
@@ -565,6 +572,19 @@ export default function CategoriesDepartmentsPage() {
               <Lock className="h-3.5 w-3.5 text-[#B54708]" />
               Modelo de nota interna (visível apenas para equipe de TI)
             </label>
+          )}
+
+          {activeTab === 'departments' && (
+            <Select
+              label="Aprovador do Departamento (opcional)"
+              placeholder="Apenas administradores"
+              options={users.map((u) => ({
+                value: u.id,
+                label: `${u.name} (${u.email})`,
+              }))}
+              value={deptApproverId}
+              onChange={(e) => setDeptApproverId(e.target.value)}
+            />
           )}
 
           {activeTab === 'categories' && (

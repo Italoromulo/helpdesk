@@ -8,11 +8,21 @@ import {
   createUserSchema,
   updateUserSchema,
   updateUserStatusSchema,
+  updateAvailabilitySchema,
 } from './users.schemas.js';
 
 const router = Router();
 
-router.use(authenticate, requireRole('ADMIN'));
+router.use(authenticate);
+
+router.patch(
+  '/me/availability',
+  requireRole('TECHNICIAN', 'ADMIN'),
+  validate(updateAvailabilitySchema),
+  usersController.updateMyAvailability
+);
+
+router.use(requireRole('ADMIN'));
 
 router.get('/', validate(listUsersSchema), usersController.list);
 router.get('/technicians', usersController.listTechnicians);

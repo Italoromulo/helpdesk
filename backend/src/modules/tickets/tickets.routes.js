@@ -51,7 +51,6 @@ router.delete(
 );
 router.post(
   '/:id/approval',
-  requireRole('ADMIN'),
   validate(decideApprovalSchema),
   ticketsController.decideApproval
 );

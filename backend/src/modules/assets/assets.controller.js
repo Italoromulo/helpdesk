@@ -42,4 +42,17 @@ export const assetsController = {
       next(err);
     }
   },
+
+  async acceptCustody(req, res, next) {
+    try {
+      const data = await assetsService.acceptCustody(
+        req.params.id,
+        req.user,
+        getRequestMeta(req)
+      );
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
 };

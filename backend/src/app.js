@@ -33,6 +33,7 @@ import problemsRoutes from './modules/problems/problems.routes.js';
 import webhooksRoutes from './modules/webhooks/webhooks.routes.js';
 import inboundEmailRoutes from './modules/integrations/inboundEmail.routes.js';
 import licensesRoutes from './modules/assets/licenses.routes.js';
+import changesRoutes from './modules/changes/changes.routes.js';
 
 /**
  * Create and configure the Express application instance without starting a listener.
@@ -82,6 +83,7 @@ export function createApp() {
   app.use('/api/webhooks', webhooksRoutes);
   app.use('/api/integrations', inboundEmailRoutes);
   app.use('/api/licenses', licensesRoutes);
+  app.use('/api/changes', changesRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/audit-logs', auditRoutes);
   app.use('/api/quick-replies', quickRepliesRoutes);

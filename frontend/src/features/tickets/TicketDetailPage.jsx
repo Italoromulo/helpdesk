@@ -678,7 +678,8 @@ export default function TicketDetailPage() {
                 </p>
               ) : null}
 
-              {isAdmin && ticket.approvalStatus === 'PENDING' ? (
+              {(isAdmin || (user?.id && ticket.requester?.department?.approverId === user.id)) &&
+              ticket.approvalStatus === 'PENDING' ? (
                 <div className="mt-3 space-y-2 border-t border-[#E4E5E1] pt-3">
                   <div className="flex gap-2">
                     <Button

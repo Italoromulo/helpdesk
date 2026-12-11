@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { KeyRound, ShieldCheck, ShieldOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarOff, KeyRound, ShieldCheck, ShieldOff } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
@@ -9,12 +9,49 @@ import { Input } from '../../components/ui/Input.jsx';
 
 export default function SecurityPage() {
   const { user, refreshSession } = useAuth();
+  const isStaff = user?.role === 'TECHNICIAN' || user?.role === 'ADMIN';
   const [setupData, setSetupData] = useState(null);
   const [code, setCode] = useState('');
   const [disableCode, setDisableCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const [isAvailable, setIsAvailable] = useState(user?.isAvailable !== false);
+  const [unavailableUntil, setUnavailableUntil] = useState(
+    user?.unavailableUntil ? String(user.unavailableUntil).slice(0, 16) : ''
+  );
+  const [onCallShift, setOnCallShift] = useState(user?.onCallShift || '');
+  const [savingAvail, setSavingAvail] = useState(false);
+
+  useEffect(() => {
+    setIsAvailable(user?.isAvailable !== false);
+    setUnavailableUntil(
+      user?.unavailableUntil ? String(user.unavailableUntil).slice(0, 16) : ''
+    );
+    setOnCallShift(user?.onCallShift || '');
+  }, [user]);
+
+  const handleSaveAvailability = async (e) => {
+    e.preventDefault();
+    setSavingAvail(true);
+    setError('');
+    setSuccess('');
+    try {
+      await apiClient.patch('/users/me/availability', {
+        isAvailable,
+        unavailableUntil:
+          !isAvailable && unavailableUntil ? new Date(unavailableUntil).toISOString() : null,
+        onCallShift: onCallShift.trim() || null,
+      });
+      await refreshSession();
+      setSuccess('Disponibilidade e escala de plantão atualizadas.');
+    } catch (err) {
+      setError(err?.message || 'Não foi possível atualizar a disponibilidade.');
+    } finally {
+      setSavingAvail(false);
+    }
+  };
 
   const handleStartSetup = async () => {
     setBusy(true);
@@ -156,6 +193,66 @@ export default function SecurityPage() {
           </form>
         )}
       </section>
+
+      {isStaff ? (
+        <section className="rounded-lg border border-[#E2E4DF] bg-white p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#EBF3F0] text-[#0D5245]">
+                <CalendarOff className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-[#11161A]">
+                  Escala de Plantão e Disponibilidade
+                </h2>
+                <p className="mt-1 text-sm text-[#57606A]">
+                  Defina seu turno de plantão e sinalize ausência para que o roteamento automático
+                  evite atribuir novos chamados enquanto você estiver fora.
+                </p>
+              </div>
+            </div>
+            <Badge variant={isAvailable ? 'success' : 'warning'}>
+              {isAvailable ? 'Disponível' : 'Ausente'}
+            </Badge>
+          </div>
+
+          <form
+            onSubmit={handleSaveAvailability}
+            className="mt-6 space-y-4 border-t border-[#E2E4DF] pt-5"
+          >
+            <label className="flex items-center gap-2.5 text-sm font-medium text-[#11161A]">
+              <input
+                type="checkbox"
+                checked={isAvailable}
+                onChange={(e) => setIsAvailable(e.target.checked)}
+                className="h-4 w-4 rounded border-[#D4D6D0] text-[#0D5245] focus:ring-[#0D5245]"
+              />
+              Estou disponível para receber atribuições automáticas
+            </label>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="Turno / Escala de plantão"
+                value={onCallShift}
+                onChange={(e) => setOnCallShift(e.target.value)}
+                placeholder="Ex.: Seg-Sex 08:00-18:00 / Plantão Sábado"
+              />
+              {!isAvailable ? (
+                <Input
+                  label="Ausente até (opcional)"
+                  type="datetime-local"
+                  value={unavailableUntil}
+                  onChange={(e) => setUnavailableUntil(e.target.value)}
+                />
+              ) : null}
+            </div>
+
+            <Button type="submit" loading={savingAvail}>
+              Salvar disponibilidade
+            </Button>
+          </form>
+        </section>
+      ) : null}
     </div>
   );
 }

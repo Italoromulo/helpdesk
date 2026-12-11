@@ -12,6 +12,9 @@ const USER_SELECT = {
   role: true,
   departmentId: true,
   active: true,
+  isAvailable: true,
+  unavailableUntil: true,
+  onCallShift: true,
   createdAt: true,
   updatedAt: true,
   department: {
@@ -374,6 +377,21 @@ export const usersService = {
       );
 
       return updated;
+    });
+  },
+
+  async updateAvailability(userId, { isAvailable, unavailableUntil, onCallShift }) {
+    const data = {};
+    if (isAvailable !== undefined) data.isAvailable = isAvailable;
+    if (unavailableUntil !== undefined) {
+      data.unavailableUntil = unavailableUntil ? new Date(unavailableUntil) : null;
+    }
+    if (onCallShift !== undefined) data.onCallShift = onCallShift || null;
+
+    return prisma.user.update({
+      where: { id: userId },
+      data,
+      select: USER_SELECT,
     });
   },
 };

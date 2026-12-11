@@ -117,6 +117,15 @@ enum ProblemStatus {
   RESOLVED
 }
 
+enum ChangeStatus {
+  DRAFT
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  ROLLED_BACK
+  CANCELLED
+}
+
 enum SlaBreachType {
   FIRST_RESPONSE_BREACH
   RESOLUTION_BREACH
@@ -142,11 +151,13 @@ model Department {
   name        String   @unique
   description String?
   active      Boolean  @default(true)
+  approverId  String?  @db.Uuid
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users  User[]
-  assets Asset[]
+  approver User?   @relation("DepartmentApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  users    User[]
+  assets   Asset[]
 }
 
 model User {
@@ -157,9 +168,12 @@ model User {
   role         Role     @default(EMPLOYEE)
   departmentId String?  @db.Uuid
   active       Boolean  @default(true)
-  totpEnabled  Boolean  @default(false)
-  totpSecret   String?
-  createdAt    DateTime @default(now())
+  totpEnabled      Boolean   @default(false)
+  totpSecret       String?
+  isAvailable      Boolean   @default(true)
+  unavailableUntil DateTime?
+  onCallShift      String?
+  createdAt        DateTime  @default(now())
   updatedAt    DateTime @updatedAt
 
   department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
@@ -186,6 +200,8 @@ model User {
   completedTasks         TicketTask[]
   ownedProblems          ProblemRecord[]
   updatedServices        ServiceComponent[]
+  approvedDepartments    Department[]              @relation("DepartmentApprover")
+  ownedChanges           ChangeRequest[]
 }
 
 model RefreshToken {
@@ -446,9 +462,11 @@ model Asset {
   status       AssetStatus @default(IN_STOCK)
   departmentId String?     @db.Uuid
   assignedToId String?     @db.Uuid
-  purchaseDate DateTime?
-  warrantyUntil DateTime?
-  notes        String?     @db.Text
+  purchaseDate        DateTime?
+  warrantyUntil       DateTime?
+  custodyAcceptedAt   DateTime?
+  custodyAcceptedByIp String?
+  notes               String?     @db.Text
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -678,7 +696,46 @@ model WebhookEndpoint {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  deliveries WebhookDelivery[]
+
   @@index([active])
+}
+
+model WebhookDelivery {
+  id           String   @id @default(uuid()) @db.Uuid
+  webhookId    String   @db.Uuid
+  event        String
+  payload      Json
+  statusCode   Int?
+  success      Boolean  @default(false)
+  attempts     Int      @default(1)
+  errorMessage String?
+  createdAt    DateTime @default(now())
+
+  webhook WebhookEndpoint @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId])
+  @@index([createdAt])
+}
+
+model ChangeRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  code           String       @unique
+  title          String
+  description    String       @db.Text
+  riskLevel      Priority     @default(MEDIUM)
+  status         ChangeStatus @default(SCHEDULED)
+  rollbackPlan   String?      @db.Text
+  scheduledStart DateTime
+  scheduledEnd   DateTime
+  ownerId        String?      @db.Uuid
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  owner User? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([scheduledStart])
 }
 
 model SoftwareLicense {

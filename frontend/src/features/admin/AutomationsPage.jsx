@@ -38,6 +38,8 @@ export default function AutomationsPage() {
   const [rules, setRules] = useState([]);
   const [executions, setExecutions] = useState([]);
   const [webhooks, setWebhooks] = useState([]);
+  const [deliveries, setDeliveries] = useState([]);
+  const [retryingId, setRetryingId] = useState(null);
   const [whName, setWhName] = useState('');
   const [whUrl, setWhUrl] = useState('');
   const [emailFrom, setEmailFrom] = useState('colaborador@supportdesk.local');
@@ -60,16 +62,18 @@ export default function AutomationsPage() {
     setLoading(true);
     setError('');
     try {
-      const [rulesRes, execRes, catRes, usersRes, whRes] = await Promise.all([
+      const [rulesRes, execRes, catRes, usersRes, whRes, delivRes] = await Promise.all([
         apiClient.get('/automations'),
         apiClient.get('/automations/executions?limit=25'),
         apiClient.get('/categories'),
         apiClient.get('/users?limit=100'),
         apiClient.get('/webhooks').catch(() => ({ data: [] })),
+        apiClient.get('/webhooks/deliveries?limit=15').catch(() => ({ data: [] })),
       ]);
       setRules(rulesRes?.data || []);
       setExecutions(execRes?.data || []);
       setWebhooks(whRes?.data || []);
+      setDeliveries(delivRes?.data || []);
       setCategories((catRes?.data || []).filter((c) => c.active !== false));
       setTechnicians(
         (usersRes?.data || []).filter(
@@ -404,6 +408,57 @@ export default function AutomationsPage() {
               ))}
             </ul>
           )}
+
+          {deliveries.length > 0 ? (
+            <div className="border-t border-[#E2E4DF] pt-3 space-y-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#57606A]">
+                Entregas recentes de webhooks
+              </h4>
+              <ul className="max-h-48 divide-y divide-[#E2E4DF] overflow-y-auto text-xs">
+                {deliveries.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-2 py-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant={d.success ? 'success' : 'danger'}>
+                          {d.success ? `OK (${d.statusCode || 200})` : `Falha (${d.statusCode || 'erro'})`}
+                        </Badge>
+                        <span className="font-mono text-[11px] text-[#11161A]">{d.event}</span>
+                        <span className="text-[11px] text-[#6E7781]">
+                          • {d.attempts} tentativa(s)
+                        </span>
+                      </div>
+                      {d.errorMessage ? (
+                        <p className="mt-0.5 truncate text-[11px] text-[#B42318]">
+                          {d.errorMessage}
+                        </p>
+                      ) : null}
+                    </div>
+                    {!d.success ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={retryingId === d.id}
+                        onClick={async () => {
+                          setRetryingId(d.id);
+                          try {
+                            await apiClient.post(`/webhooks/deliveries/${d.id}/retry`, {});
+                            await loadData();
+                          } catch (err) {
+                            setError(err?.message || 'Não foi possível reenviar o webhook.');
+                          } finally {
+                            setRetryingId(null);
+                          }
+                        }}
+                      >
+                        {retryingId === d.id ? 'Reenviando...' : 'Reenviar'}
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
 
         <section className="rounded-lg border border-[#E2E4DF] bg-white p-5 space-y-3">

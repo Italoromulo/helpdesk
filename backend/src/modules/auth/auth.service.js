@@ -27,6 +27,9 @@ function sanitizeUser(user) {
     departmentId: user.departmentId,
     active: user.active,
     totpEnabled: Boolean(user.totpEnabled),
+    isAvailable: user.isAvailable !== false,
+    unavailableUntil: user.unavailableUntil || null,
+    onCallShift: user.onCallShift || null,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
