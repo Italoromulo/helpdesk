@@ -1,105 +1,78 @@
 # SupportDesk
 
-Internal IT helpdesk and ticket management web application built with **Node.js + Express + Prisma + PostgreSQL** on the backend and **React + Vite + Tailwind CSS + Recharts** on the frontend.
+Sistema completo de **Help Desk / Service Desk de TI** para abertura, triagem, atendimento e gestão de chamados, ativos e processos ITIL.
+
+Construído com **Node.js, Express, Prisma e PostgreSQL** no backend e **React, Vite e Tailwind CSS** no frontend.
 
 ---
 
-## Architecture Overview
+## Principais Funcionalidades
 
-```text
-helpdesk/
-├── backend/
-│   ├── prisma/
-│   │   ├── migrations/        # Prisma PostgreSQL migrations
-│   │   ├── schema.prisma      # Database models (Users, Departments, Categories, Tickets, Comments, Attachments, History, AuditLog, Tokens)
-│   │   └── seed.js            # Idempotent seed for categories, departments, and dev demo users
-│   ├── src/
-│   │   ├── config/            # Zod-validated env config & Prisma client singleton
-│   │   ├── docs/              # OpenAPI 3.0.3 spec (/api/docs, /api/docs.json)
-│   │   ├── errors/            # AppError class
-│   │   ├── middlewares/       # JWT auth, RBAC, Zod validation, error handler
-│   │   ├── modules/           # auth, users, departments, categories, tickets, comments, attachments, dashboard, audit
-│   │   ├── services/          # audit, email (SMTP / dev-log), storage (local disk)
-│   │   ├── app.js             # Express app factory
-│   │   └── server.js          # HTTP server entry point
-│   └── tests/                 # Vitest + Supertest integration & unit tests
-├── frontend/
-│   ├── src/
-│   │   ├── api/               # Fetch wrapper with in-memory JWT & automatic /auth/refresh retry
-│   │   ├── components/        # Reusable UI primitives and layout / ProtectedRoute
-│   │   ├── contexts/          # AuthContext
-│   │   ├── features/          # auth, tickets, dashboard, admin (users, categories/departments, audit logs)
-│   │   └── utils/             # Display labels & helpers
-│   ├── vercel.json            # SPA fallback rewrite for Vercel
-│   └── vite.config.js
-├── docker/postgres/init.sql   # Creates supportdesk_test database on container initialization
-├── docker-compose.yml         # Local PostgreSQL 16 service
-└── docs/api.md                # REST API & RBAC reference
-```
+### Gestão de Chamados e Atendimento
+- **Protocolo automático** (`SD-YYYY-NNNNN`), histórico completo de alterações e timeline de atividades.
+- **Ciclo de vida completo:** `Aberto`, `Em Atendimento`, `Aguardando Usuário` (retorna automaticamente para atendimento quando o solicitante responde), `Resolvido`, `Fechado` e `Cancelado`.
+- **Conversa e Notas Internas:** comentários públicos visíveis ao solicitante e notas internas restritas à equipe de TI.
+- **Respostas Rápidas:** modelos prontos de resposta (públicos ou internos) inseridos diretamente no atendimento.
+- **Anexos seguros:** upload e download protegido com validação de extensão, tamanho e assinatura (magic bytes).
+- **Mesclagem, Relações e Tarefas:** vincular chamados relacionados/duplicados, mesclar duplicados e gerenciar checklists internos de tarefas.
+- **Tempo real (SSE) e Busca Global:** notificações e atualizações ao vivo e atalho `Ctrl + K` para buscar chamados, artigos e ativos.
 
----
+### SLA, Aprovações e Satisfação (CSAT)
+- **Políticas de SLA configuráveis:** metas de primeira resposta e resolução por prioridade, com cálculo em horário comercial/dias úteis, pausa automática em `Aguardando Usuário` e alertas de vencimento/violação.
+- **Aprovação por Categoria e Departamento:** categorias que exigem aprovação antes do atendimento podem ser aprovadas por administradores ou pelo aprovador configurado no departamento.
+- **Avaliação de Satisfação (CSAT):** pesquisa de 1 a 5 estrelas com comentário após a resolução/fechamento, com painel gerencial de notas.
 
-## Prerequisites
+### Automações e Integrações
+- **Regras de Automação:** atribuição automática (incluindo balanceamento por menor carga entre técnicos disponíveis), alteração de prioridade e escalonamento de SLA.
+- **Webhooks com Log e Retry:** envio de eventos (`TICKET_CREATED`, `SLA_BREACHED`, etc.) com tentativas automáticas, histórico de entregas e reenvio manual.
+- **Simulador Email-to-Ticket:** criação de chamados e respostas via entrada de e-mail.
 
-- **Node.js** 20+ and **npm**
-- **Docker** & **Docker Compose** (or a local PostgreSQL 16 instance)
+### Base de Conhecimento, Ativos e ITIL
+- **Base de Conhecimento (KB):** artigos e tutoriais com categorias, tags, busca e controle de visibilidade (`Pública` ou `Interna`).
+- **Inventário de Ativos e Licenças:** controle de notebooks, monitores, impressoras e licenças de software, histórico de movimentações, **Termo de Responsabilidade Digital** com aceite do colaborador e **Etiqueta QR** para impressão.
+- **ITIL (Problemas, Mudanças e Status):**
+  - **Problemas:** registro de causa raiz e solução de contorno (workaround).
+  - **Mudanças:** planejamento de janelas de manutenção, nível de risco e plano de rollback.
+  - **Status dos Serviços:** página de disponibilidade dos serviços corporativos.
+
+### Segurança, Perfis e Relatórios
+- **Controle de Acesso (RBAC):**
+  - **Colaborador (`EMPLOYEE`):** abre e acompanha os próprios chamados, envia comentários/anexos, aceita termo de equipamentos, consulta a KB e avalia atendimentos.
+  - **Técnico (`TECHNICIAN`):** visualiza a fila, assume chamados, registra notas internas, gerencia problemas/mudanças ITIL e configura sua disponibilidade/escala de plantão.
+  - **Administrador (`ADMIN`):** acesso total ao dashboard executivo, usuários, categorias, departamentos, SLA, automações, relatórios e trilha de auditoria.
+- **Autenticação segura:** JWT em memória + refresh token em cookie `HttpOnly` com rotação, recuperação de senha por e-mail e **2FA (TOTP)**.
+- **Dashboard, Relatórios e Auditoria:** gráficos em tempo real, exportação em **CSV e XLSX**, e registro detalhado de auditoria.
 
 ---
 
-## Local Development Setup
+## Pré-requisitos
 
-### 1. Start PostgreSQL with Docker
+- **Node.js** 20+ e **npm**
+- **Docker** e **Docker Compose** (ou PostgreSQL 16 rodando localmente)
 
-Copy the root Docker environment file (optional if defaults work) and start PostgreSQL:
+---
+
+## Como rodar localmente
+
+### 1. Suba o banco de dados (PostgreSQL)
 
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
 
-The `postgres:16-alpine` container initializes `supportdesk_dev` automatically and runs `docker/postgres/init.sql` to create `supportdesk_test` for backend integration tests.
+O container cria automaticamente os bancos `supportdesk_dev` (uso local) e `supportdesk_test` (testes automatizados).
 
-### 2. Configure Environment Variables
-
-Copy the backend and frontend example files:
+### 2. Configure as variáveis de ambiente
 
 ```bash
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-#### Backend (`backend/.env`)
+> Os valores padrão dos arquivos `.env.example` já funcionam para rodar localmente com o Docker.
 
-| Variable | Default / Example | Description |
-| --- | --- | --- |
-| `NODE_ENV` | `development` | `development`, `test`, or `production` |
-| `PORT` | `3001` | HTTP server port |
-| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/supportdesk_dev?schema=public` | Primary PostgreSQL connection string (required) |
-| `TEST_DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/supportdesk_test?schema=public` | Database used when `NODE_ENV=test` |
-| `FRONTEND_URL` | `http://localhost:5173` | Allowed CORS origin and base URL for password reset links |
-| `JWT_ACCESS_SECRET` | `change-me-access-secret-with-at-least-32-chars` | Secret for signing JWT access tokens (required outside `test`) |
-| `JWT_ACCESS_EXPIRES_IN` | `15m` | Access token TTL |
-| `REFRESH_TOKEN_EXPIRES_DAYS` | `7` | Refresh cookie & DB token lifetime in days |
-| `PASSWORD_RESET_EXPIRES_MINUTES` | `60` | Password reset token lifetime in minutes |
-| `SMTP_HOST` | *(empty)* | SMTP hostname; when empty, reset links log to console in `dev-log` mode |
-| `SMTP_PORT` | `587` | SMTP port |
-| `SMTP_SECURE` | `false` | `true` for TLS (`465`), `false` for STARTTLS/plain |
-| `SMTP_USER` | *(empty)* | Optional SMTP username |
-| `SMTP_PASS` | *(empty)* | Optional SMTP password |
-| `SMTP_FROM` | `SupportDesk <no-reply@supportdesk.local>` | Sender header for emails |
-| `STORAGE_DRIVER` | `local` | File storage driver (`local`) |
-| `UPLOAD_DIR` | `./uploads` | Directory for uploaded ticket attachments |
-| `SEED_DEMO_USERS` | `true` | Seed demo users (`true` / `false`; skipped automatically in `production` unless `true`) |
-
-Optional seed password overrides in `backend/prisma/seed.js`: `SEED_ADMIN_PASSWORD`, `SEED_TECH_PASSWORD`, `SEED_EMPLOYEE_PASSWORD`.
-
-#### Frontend (`frontend/.env`)
-
-| Variable | Default / Example | Description |
-| --- | --- | --- |
-| `VITE_API_URL` | `http://localhost:3001/api` | Backend API base URL (defaults to `/api` when omitted) |
-
-### 3. Install Dependencies, Migrate & Seed
+### 3. Instale as dependências, rode as migrations e o seed
 
 ```bash
 npm --prefix backend install
@@ -109,81 +82,55 @@ npm --prefix backend run prisma:migrate
 npm --prefix backend run prisma:seed
 ```
 
-### 4. Run Development Servers
+### 4. Inicie o backend e o frontend
 
-In separate terminals:
+Em dois terminais separados:
 
 ```bash
 npm --prefix backend run dev
+```
+
+```bash
 npm --prefix frontend run dev
 ```
 
-- **Frontend:** `http://localhost:5173`
-- **Backend API:** `http://localhost:3001/api`
-- **Swagger UI:** `http://localhost:3001/api/docs`
+Acesse no navegador:
+- **Aplicação:** `http://localhost:5173`
+- **API:** `http://localhost:3001/api`
+- **Documentação Swagger:** `http://localhost:3001/api/docs`
 
 ---
 
-## Default Demo Accounts
+## Contas de Demonstração
 
-When seeded with `SEED_DEMO_USERS=true` (default in non-production environments), `backend/prisma/seed.js` creates 7 categories, 3 departments (`TI`, `RH`, `Financeiro`), and 3 demo users:
+Após rodar o `prisma:seed`, você pode entrar com os usuários de teste:
 
-| Role | Name | Email | Default Password | Department |
-| --- | --- | --- | --- | --- |
-| `ADMIN` | Administrador SupportDesk | `admin@supportdesk.local` | `Admin@123` | TI |
-| `TECHNICIAN` | Técnico SupportDesk | `tecnico@supportdesk.local` | `Tecnico@123` | TI |
-| `EMPLOYEE` | Colaborador SupportDesk | `colaborador@supportdesk.local` | `Colaborador@123` | RH |
+| Perfil | E-mail | Senha |
+| --- | --- | --- |
+| Administrador (`ADMIN`) | `admin@supportdesk.local` | `Admin@123` |
+| Técnico (`TECHNICIAN`) | `tecnico@supportdesk.local` | `Tecnico@123` |
+| Colaborador (`EMPLOYEE`) | `colaborador@supportdesk.local` | `Colaborador@123` |
 
 ---
 
-## Testing & Build Verification
-
-Make sure PostgreSQL is running (and `supportdesk_test` exists) before running backend tests:
+## Testes, Lint e Build
 
 ```bash
+# Testes automatizados
 npm --prefix backend test
 npm --prefix frontend test
+
+# Verificação de código (ESLint)
+npm --prefix backend run lint
+npm --prefix frontend run lint
+
+# Build de produção do frontend
 npm --prefix frontend run build
 ```
 
-- `npm --prefix backend test` runs Vitest + Supertest against `TEST_DATABASE_URL`.
-- `npm --prefix frontend test` runs Vitest + React Testing Library (`jsdom`).
-- `npm --prefix frontend run build` creates the production bundle in `frontend/dist/`.
-
 ---
 
-## Deployment Guide
+## Documentação Adicional
 
-### Frontend (Vercel)
-
-1. Import the repository in Vercel and set the **Root Directory** to `frontend`.
-2. Framework preset: **Vite** (Build command: `npm run build`, Output directory: `dist`).
-3. `frontend/vercel.json` provides the SPA rewrite (`/(.*) -> /index.html`) so client-side routes work on direct navigation/refresh.
-4. Set environment variable:
-   - `VITE_API_URL=https://api.your-domain.com/api`
-
-> **Cookie note:** The backend sets the `refreshToken` cookie with `SameSite=None; Secure` in `production` (supporting cross-site deployments such as Vercel + Railway/Render over HTTPS) and `SameSite=Lax` in development.
-
-### Backend & PostgreSQL (Railway / Render / VPS)
-
-1. Provision a **PostgreSQL 16** database.
-2. Deploy from the `backend/` directory:
-   - **Build / Install command:** `npm install && npm run prisma:generate`
-   - **Pre-deploy / Release command:** `npm run prisma:migrate:deploy`
-   - **Start command:** `npm start`
-3. Configure production environment variables on the backend host:
-   - `NODE_ENV=production`
-   - `PORT=3001` (or platform-assigned `PORT`)
-   - `DATABASE_URL=<production-postgres-url>`
-   - `FRONTEND_URL=https://app.your-domain.com`
-   - `JWT_ACCESS_SECRET=<strong-random-secret-32+-chars>`
-   - `UPLOAD_DIR=/var/data/supportdesk-uploads` (mount a persistent volume so ticket attachments survive redeploys)
-   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (for password reset emails)
-   - `SEED_DEMO_USERS=false` (or omit in production; run `npm run prisma:seed` only if you want initial categories/departments)
-4. Verify deployment health at `GET https://api.your-domain.com/api/health`.
-
----
-
-## Additional Documentation
-
-- [REST API & RBAC Reference](docs/api.md)
+- [Referência da API REST e RBAC](docs/api.md)
+- Documentação interativa OpenAPI/Swagger disponível em `http://localhost:3001/api/docs` quando o backend estiver rodando.
