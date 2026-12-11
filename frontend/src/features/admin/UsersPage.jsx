@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Search, UserCheck, UserX, Users } from 'lucide-react';
+import { Pencil, Plus, Search, Upload, UserCheck, UserX, Users } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -45,6 +45,10 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsvText, setImportCsvText] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState(null);
 
   // Create/Edit modal state
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -327,10 +331,24 @@ export default function UsersPage() {
             Cadastre colaboradores, técnicos e administradores, e controle o status de acesso.
           </p>
         </div>
-        <Button onClick={openCreateModal}>
-          <Plus className="h-4 w-4" />
-          Novo Usuário
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setImportResult(null);
+              setImportCsvText('');
+              setImportOpen(true);
+            }}
+          >
+            <Upload className="h-4 w-4" />
+            Importar CSV
+          </Button>
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
+            Novo Usuário
+          </Button>
+        </div>
       </div>
 
       {feedback && (
@@ -556,6 +574,82 @@ export default function UsersPage() {
             </Alert>
           )}
         </div>
+      </Modal>
+
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Importar Usuários em Massa (CSV)"
+        size="md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!importCsvText.trim()) return;
+            setImporting(true);
+            setImportResult(null);
+            try {
+              const res = await apiClient.post('/users/import', { csv: importCsvText });
+              setImportResult(res?.data || null);
+              await fetchUsers();
+            } catch (err) {
+              setImportResult({
+                createdCount: 0,
+                skippedCount: 0,
+                errors: [{ row: '-', message: err?.message || 'Erro ao importar usuários.' }],
+              });
+            } finally {
+              setImporting(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <p className="text-xs text-[#5A626A]">
+            Colunas esperadas:{' '}
+            <code className="font-mono text-[#14171A]">
+              name,email,password,role,department
+            </code>
+          </p>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                setImportCsvText(await file.text());
+              }
+            }}
+            className="block w-full text-xs text-[#5A626A]"
+          />
+          <textarea
+            rows={5}
+            value={importCsvText}
+            onChange={(e) => setImportCsvText(e.target.value)}
+            placeholder="name,email,password,role,department&#10;Maria Silva,maria@empresa.com,Senha@123,EMPLOYEE,TI"
+            className="w-full rounded-md border border-[#D4D6D0] bg-white p-2.5 font-mono text-xs text-[#14171A] focus:border-[#0F5C4D] focus:outline-none"
+          />
+          {importResult ? (
+            <Alert variant={importResult.createdCount > 0 ? 'success' : 'warning'}>
+              <p>
+                Importados: <strong>{importResult.createdCount}</strong> | Ignorados:{' '}
+                <strong>{importResult.skippedCount}</strong>
+              </p>
+              {importResult.errors?.slice(0, 5).map((errItem, idx) => (
+                <p key={idx} className="mt-1 text-xs">
+                  Linha {errItem.row}: {errItem.message}
+                </p>
+              ))}
+            </Alert>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setImportOpen(false)}>
+              Fechar
+            </Button>
+            <Button type="submit" disabled={importing || !importCsvText.trim()}>
+              {importing ? 'Importando...' : 'Importar CSV'}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

@@ -4,6 +4,7 @@ import { validate } from '../../middlewares/validate.js';
 import {
   assetIdParamsSchema,
   createAssetSchema,
+  importAssetsCsvSchema,
   listAssetsQuerySchema,
   updateAssetSchema,
 } from './assets.schemas.js';
@@ -17,6 +18,19 @@ router.get(
   '/',
   validate({ query: listAssetsQuerySchema }),
   assetsController.list
+);
+
+router.post(
+  '/import',
+  requireRole('ADMIN'),
+  validate({ body: importAssetsCsvSchema }),
+  assetsController.importCsv
+);
+
+router.get(
+  '/:id/custody-pdf',
+  validate({ params: assetIdParamsSchema }),
+  assetsController.downloadCustodyPdf
 );
 
 router.get(

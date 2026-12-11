@@ -15,6 +15,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: false,
+    include: ['src/**/*.{test,spec}.{js,jsx}'],
     env: {
       VITE_API_URL: '/api',
     },

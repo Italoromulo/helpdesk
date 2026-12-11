@@ -275,6 +275,84 @@ export const dashboardService = {
       },
     };
   },
+
+  async getWallboard() {
+    const activeStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_USER'];
+    const now = new Date();
+
+    const [activeTickets, technicians, activeAssignedCounts] = await Promise.all([
+      prisma.ticket.findMany({
+        where: { status: { in: activeStatuses } },
+        orderBy: [{ resolutionDueAt: 'asc' }, { createdAt: 'asc' }],
+        take: 15,
+        select: {
+          id: true,
+          protocol: true,
+          title: true,
+          status: true,
+          priority: true,
+          technicianId: true,
+          resolutionDueAt: true,
+          firstResponseDueAt: true,
+          firstResponseAt: true,
+          slaPausedAt: true,
+          slaBreaches: { select: { id: true }, take: 1 },
+          createdAt: true,
+          category: { select: { id: true, name: true } },
+          technician: { select: { id: true, name: true } },
+          requester: { select: { id: true, name: true } },
+        },
+      }),
+      prisma.user.findMany({
+        where: { role: 'TECHNICIAN', active: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          isAvailable: true,
+          unavailableUntil: true,
+          onCallShift: true,
+        },
+      }),
+      prisma.ticket.groupBy({
+        by: ['technicianId'],
+        where: { status: { in: activeStatuses }, technicianId: { not: null } },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const [openCount, inProgressCount, unassignedCount, criticalCount] = await Promise.all([
+      prisma.ticket.count({ where: { status: 'OPEN' } }),
+      prisma.ticket.count({ where: { status: { in: ['IN_PROGRESS', 'WAITING_USER'] } } }),
+      prisma.ticket.count({ where: { status: 'OPEN', technicianId: null } }),
+      prisma.ticket.count({ where: { status: { in: activeStatuses }, priority: 'CRITICAL' } }),
+    ]);
+
+    const countByTech = new Map(activeAssignedCounts.map((r) => [r.technicianId, r._count._all]));
+
+    const urgentTickets = activeTickets.map((t) => ({
+      ...t,
+      slaBreached:
+        (t.slaBreaches && t.slaBreaches.length > 0) ||
+        Boolean(t.resolutionDueAt && !t.slaPausedAt && new Date(t.resolutionDueAt) < now),
+    }));
+
+    return {
+      generatedAt: now.toISOString(),
+      counters: {
+        open: openCount,
+        inProgress: inProgressCount,
+        unassigned: unassignedCount,
+        critical: criticalCount,
+        slaBreached: urgentTickets.filter((t) => t.slaBreached).length,
+      },
+      urgentTickets,
+      technicians: technicians.map((tech) => ({
+        ...tech,
+        activeTickets: countByTech.get(tech.id) || 0,
+      })),
+    };
+  },
 };
 
 export default dashboardService;

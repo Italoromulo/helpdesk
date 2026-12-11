@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../errors/AppError.js';
 import { auditService } from '../../services/audit.service.js';
+import { parseCsv } from '../../utils/csv.js';
 
 const BCRYPT_SALT_ROUNDS = 10;
 
@@ -393,6 +394,70 @@ export const usersService = {
       data,
       select: USER_SELECT,
     });
+  },
+
+  async importCsv(csvText, actorId, meta = {}) {
+    const rows = parseCsv(csvText);
+    if (rows.length === 0) {
+      throw new AppError('O arquivo CSV está vazio ou sem linhas válidas.', 400, 'EMPTY_CSV');
+    }
+
+    const departments = await prisma.department.findMany({
+      select: { id: true, name: true },
+    });
+    const deptByName = new Map(departments.map((d) => [d.name.toLowerCase(), d.id]));
+
+    let createdCount = 0;
+    let skippedCount = 0;
+    const errors = [];
+
+    for (const row of rows) {
+      try {
+        const name = (row.name || row.nome || '').trim();
+        const email = (row.email || '').trim().toLowerCase();
+        const password = (row.password || row.senha || 'Support@123').trim();
+        const rawRole = (row.role || row.perfil || 'EMPLOYEE').trim().toUpperCase();
+        const role = ['EMPLOYEE', 'TECHNICIAN', 'ADMIN'].includes(rawRole)
+          ? rawRole
+          : 'EMPLOYEE';
+        const deptName = (row.department || row.departamento || '').trim().toLowerCase();
+
+        if (name.length < 2) {
+          throw new Error('Nome inválido (mínimo 2 caracteres).');
+        }
+        if (!email.includes('@')) {
+          throw new Error('E-mail inválido.');
+        }
+        if (password.length < 6) {
+          throw new Error('Senha deve ter pelo menos 6 caracteres.');
+        }
+
+        const existing = await prisma.user.findUnique({ where: { email } });
+        if (existing) {
+          skippedCount += 1;
+          errors.push({ row: row._rowNumber, message: `E-mail ${email} já cadastrado.` });
+          continue;
+        }
+
+        await this.create(
+          {
+            name,
+            email,
+            password,
+            role,
+            departmentId: deptName ? deptByName.get(deptName) || null : null,
+          },
+          actorId,
+          meta
+        );
+        createdCount += 1;
+      } catch (err) {
+        skippedCount += 1;
+        errors.push({ row: row._rowNumber, message: err?.message || 'Linha inválida.' });
+      }
+    }
+
+    return { createdCount, skippedCount, errors };
   },
 };
 

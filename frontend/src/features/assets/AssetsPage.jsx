@@ -3,12 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Edit3,
+  FileDown,
   History,
   Laptop,
   Plus,
   Printer,
   QrCode,
   Search,
+  Upload,
 } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
@@ -136,6 +138,10 @@ export default function AssetsPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [qrAsset, setQrAsset] = useState(null);
   const [acceptingCustody, setAcceptingCustody] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsvText, setImportCsvText] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState(null);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -373,10 +379,26 @@ export default function AssetsPage() {
                 </button>
               </div>
               {activeTab === 'hardware' ? (
-                <Button type="button" onClick={openCreateModal}>
-                  <Plus className="h-4 w-4" />
-                  Novo ativo
-                </Button>
+                <div className="flex items-center gap-2">
+                  {user?.role === 'ADMIN' ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setImportResult(null);
+                        setImportCsvText('');
+                        setImportOpen(true);
+                      }}
+                    >
+                      <Upload className="h-4 w-4" />
+                      Importar CSV
+                    </Button>
+                  ) : null}
+                  <Button type="button" onClick={openCreateModal}>
+                    <Plus className="h-4 w-4" />
+                    Novo ativo
+                  </Button>
+                </div>
               ) : (
                 <Button type="button" onClick={() => setLicenseModalOpen(true)}>
                   <Plus className="h-4 w-4" />
@@ -697,7 +719,21 @@ export default function AssetsPage() {
                   ) : (
                     <span className="text-xs text-[#6E7781]">Sem responsável atribuído.</span>
                   )}
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        apiClient.downloadFile(
+                          `/assets/${detailAsset.id}/custody-pdf`,
+                          `termo-ativo-${detailAsset.assetTag}.pdf`
+                        )
+                      }
+                    >
+                      <FileDown className="h-3.5 w-3.5" />
+                      Termo PDF
+                    </Button>
                     <Button
                       type="button"
                       size="sm"
@@ -1024,6 +1060,82 @@ export default function AssetsPage() {
             </div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Importar Ativos em Massa (CSV)"
+        size="md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!importCsvText.trim()) return;
+            setImporting(true);
+            setImportResult(null);
+            try {
+              const res = await apiClient.post('/assets/import', { csv: importCsvText });
+              setImportResult(res?.data || null);
+              await loadAssets();
+            } catch (err) {
+              setImportResult({
+                createdCount: 0,
+                skippedCount: 0,
+                errors: [{ row: '-', message: err?.message || 'Erro ao importar CSV.' }],
+              });
+            } finally {
+              setImporting(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <p className="text-xs text-[#57606A]">
+            Colunas esperadas:{' '}
+            <code className="font-mono text-[#11161A]">
+              assetTag,name,type,status,serialNumber,manufacturer,model,department,assignedEmail
+            </code>
+          </p>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                setImportCsvText(await file.text());
+              }
+            }}
+            className="block w-full text-xs text-[#57606A]"
+          />
+          <textarea
+            rows={5}
+            value={importCsvText}
+            onChange={(e) => setImportCsvText(e.target.value)}
+            placeholder="assetTag,name,type,status&#10;NB-201,Notebook Dell Latitude,NOTEBOOK,IN_STOCK"
+            className="w-full rounded-md border border-[#D4D6D0] bg-white p-2.5 font-mono text-xs text-[#14171A] focus:border-[#0F5C4D] focus:outline-none"
+          />
+          {importResult ? (
+            <Alert variant={importResult.createdCount > 0 ? 'success' : 'warning'}>
+              <p>
+                Importados: <strong>{importResult.createdCount}</strong> | Ignorados:{' '}
+                <strong>{importResult.skippedCount}</strong>
+              </p>
+              {importResult.errors?.slice(0, 5).map((errItem, idx) => (
+                <p key={idx} className="mt-1 text-xs">
+                  Linha {errItem.row}: {errItem.message}
+                </p>
+              ))}
+            </Alert>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setImportOpen(false)}>
+              Fechar
+            </Button>
+            <Button type="submit" disabled={importing || !importCsvText.trim()}>
+              {importing ? 'Importando...' : 'Importar CSV'}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

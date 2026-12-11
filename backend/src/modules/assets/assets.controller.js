@@ -55,4 +55,31 @@ export const assetsController = {
       next(err);
     }
   },
+
+  async downloadCustodyPdf(req, res, next) {
+    try {
+      const { buffer, filename } = await assetsService.generateCustodyPdf(
+        req.params.id,
+        req.user
+      );
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.status(200).send(buffer);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async importCsv(req, res, next) {
+    try {
+      const data = await assetsService.importCsv(
+        req.body.csv,
+        req.user,
+        getRequestMeta(req)
+      );
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
 };

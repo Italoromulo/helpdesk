@@ -67,3 +67,9 @@ export const updateAvailabilitySchema = {
     onCallShift: z.string().trim().max(80).nullable().optional(),
   }),
 };
+
+export const importUsersCsvSchema = {
+  body: z.object({
+    csv: z.string().min(1, 'Conteúdo CSV obrigatório').max(2_000_000),
+  }),
+};

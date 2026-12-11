@@ -4,7 +4,8 @@ import { dashboardController } from './dashboard.controller.js';
 
 const router = Router();
 
-router.use(authenticate, requireRole('ADMIN'));
-router.get('/summary', dashboardController.getSummary);
+router.use(authenticate);
+router.get('/wallboard', requireRole('TECHNICIAN', 'ADMIN'), dashboardController.getWallboard);
+router.get('/summary', requireRole('ADMIN'), dashboardController.getSummary);
 
 export default router;

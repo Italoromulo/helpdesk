@@ -24,6 +24,7 @@ import SecurityPage from './features/auth/SecurityPage.jsx';
 import StatusPage from './features/services/StatusPage.jsx';
 import ProblemsPage from './features/problems/ProblemsPage.jsx';
 import ChangesPage from './features/changes/ChangesPage.jsx';
+import WallboardPage from './features/dashboard/WallboardPage.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -56,6 +57,7 @@ export default function App() {
               <Route element={<ProtectedRoute roles={['TECHNICIAN', 'ADMIN']} />}>
                 <Route path="/problems" element={<ProblemsPage />} />
                 <Route path="/changes" element={<ChangesPage />} />
+                <Route path="/wallboard" element={<WallboardPage />} />
               </Route>
 
               <Route element={<ProtectedRoute roles={['ADMIN']} />}>

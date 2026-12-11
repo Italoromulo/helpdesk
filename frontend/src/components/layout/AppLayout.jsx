@@ -22,6 +22,7 @@ import {
   Activity,
   AlertTriangle,
   CalendarClock,
+  Tv,
 } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
@@ -40,6 +41,7 @@ function getPageContext(pathname) {
   if (pathname.startsWith('/status')) return 'Status dos Serviços';
   if (pathname.startsWith('/problems')) return 'Problemas ITIL';
   if (pathname.startsWith('/changes')) return 'Mudanças ITIL';
+  if (pathname.startsWith('/wallboard')) return 'Wallboard (TV)';
   if (pathname.startsWith('/security')) return 'Segurança e 2FA';
   if (pathname.startsWith('/notifications')) return 'Notificações';
   if (pathname.startsWith('/admin/dashboard')) return 'Painel Executivo';
@@ -151,6 +153,11 @@ export function AppLayout({ children }) {
             to: '/changes',
             label: 'Mudanças ITIL',
             icon: CalendarClock,
+          },
+          {
+            to: '/wallboard',
+            label: 'Wallboard (TV)',
+            icon: Tv,
           },
         ]
       : []),

@@ -43,3 +43,7 @@ export const createAssetSchema = z.object({
 });
 
 export const updateAssetSchema = createAssetSchema.partial();
+
+export const importAssetsCsvSchema = z.object({
+  csv: z.string().min(1, 'Conteúdo CSV obrigatório').max(2_000_000),
+});

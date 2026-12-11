@@ -1818,6 +1818,18 @@ export const openApiSpec = {
     '/api/webhooks/deliveries': {
       get: { tags: ['Webhooks'], summary: 'List webhook delivery logs (ADMIN)', security: bearerAuth, responses: { 200: { description: 'Delivery logs' } } },
     },
+    '/api/assets/{id}/custody-pdf': {
+      get: { tags: ['Assets'], summary: 'Download PDF custody term for assigned asset', security: bearerAuth, responses: { 200: { description: 'PDF binary' } } },
+    },
+    '/api/assets/import': {
+      post: { tags: ['Assets'], summary: 'Bulk import assets from CSV (ADMIN)', security: bearerAuth, responses: { 200: { description: 'Import result' } } },
+    },
+    '/api/users/import': {
+      post: { tags: ['Users'], summary: 'Bulk import users from CSV (ADMIN)', security: bearerAuth, responses: { 200: { description: 'Import result' } } },
+    },
+    '/api/dashboard/wallboard': {
+      get: { tags: ['Dashboard'], summary: 'Real-time queue wallboard metrics (TECHNICIAN/ADMIN)', security: bearerAuth, responses: { 200: { description: 'Wallboard data' } } },
+    },
   },
 };
 

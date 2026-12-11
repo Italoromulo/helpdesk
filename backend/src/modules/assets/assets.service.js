@@ -1,6 +1,9 @@
+import PDFDocument from 'pdfkit';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../errors/AppError.js';
 import { auditService } from '../../services/audit.service.js';
+import { parseCsv } from '../../utils/csv.js';
+import { createAssetSchema } from './assets.schemas.js';
 import { USER_PUBLIC_SELECT } from '../tickets/tickets.service.js';
 
 const ASSET_INCLUDE = {
@@ -381,5 +384,131 @@ export const assetsService = {
 
       return saved;
     });
+  },
+
+  async generateCustodyPdf(id, user) {
+    const asset = await prisma.asset.findUnique({
+      where: { id },
+      include: ASSET_INCLUDE,
+    });
+    if (!asset) {
+      throw new AppError('Ativo não encontrado.', 404, 'ASSET_NOT_FOUND');
+    }
+    if (user.role === 'EMPLOYEE' && asset.assignedToId !== user.id) {
+      throw new AppError(
+        'Você não tem permissão para baixar o termo deste ativo.',
+        403,
+        'FORBIDDEN'
+      );
+    }
+
+    const buffer = await new Promise((resolve, reject) => {
+      const doc = new PDFDocument({ size: 'A4', margin: 50 });
+      const chunks = [];
+      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+
+      doc.fontSize(18).fillColor('#0D5245').text('SupportDesk — Termo de Responsabilidade de Ativo');
+      doc.moveDown(0.5);
+      doc.fontSize(10).fillColor('#57606A').text(`Documento gerado em: ${new Date().toLocaleString('pt-BR')}`);
+      doc.moveDown(1.2);
+
+      doc.fontSize(12).fillColor('#11161A').text('1. Identificação do Equipamento', { underline: true });
+      doc.moveDown(0.4);
+      doc.fontSize(10.5);
+      doc.text(`Código Patrimonial: ${asset.assetTag}`);
+      doc.text(`Equipamento: ${asset.name}`);
+      doc.text(`Tipo: ${asset.type}`);
+      doc.text(`Fabricante / Modelo: ${[asset.manufacturer, asset.model].filter(Boolean).join(' / ') || 'Não informado'}`);
+      doc.text(`Número de Série: ${asset.serialNumber || 'Não informado'}`);
+      doc.text(`Departamento: ${asset.department?.name || 'Não vinculado'}`);
+      doc.moveDown(1);
+
+      doc.fontSize(12).fillColor('#11161A').text('2. Colaborador Responsável e Aceite Digital', { underline: true });
+      doc.moveDown(0.4);
+      doc.fontSize(10.5);
+      doc.text(`Responsável: ${asset.assignedTo ? `${asset.assignedTo.name} (${asset.assignedTo.email})` : 'Não atribuído'}`);
+      doc.text(
+        `Status do Aceite: ${
+          asset.custodyAcceptedAt
+            ? `Aceito digitalmente em ${new Date(asset.custodyAcceptedAt).toLocaleString('pt-BR')}`
+            : 'Pendente de aceite digital'
+        }`
+      );
+      if (asset.custodyAcceptedByIp) {
+        doc.text(`IP de registro do aceite: ${asset.custodyAcceptedByIp}`);
+      }
+      doc.moveDown(1);
+
+      doc.fontSize(12).fillColor('#11161A').text('3. Declaração de Guarda e Uso', { underline: true });
+      doc.moveDown(0.4);
+      doc.fontSize(10).fillColor('#333333').text(
+        'Declaro ter recebido o equipamento acima descrito em perfeitas condições de funcionamento, comprometendo-me a utilizá-lo exclusivamente para fins corporativos, zelar por sua integridade física e devolvê-lo à equipe de TI quando solicitado ou ao término do vínculo.',
+        { align: 'justify' }
+      );
+      doc.moveDown(2.5);
+      doc.fontSize(10).fillColor('#11161A').text('____________________________________________________');
+      doc.text(asset.assignedTo?.name || 'Responsável pelo ativo');
+
+      doc.end();
+    });
+
+    return { buffer, filename: `termo-ativo-${asset.assetTag}.pdf` };
+  },
+
+  async importCsv(csvText, user, meta = {}) {
+    const rows = parseCsv(csvText);
+    if (rows.length === 0) {
+      throw new AppError('O arquivo CSV está vazio ou sem linhas válidas.', 400, 'EMPTY_CSV');
+    }
+
+    const [departments, users] = await Promise.all([
+      prisma.department.findMany({ select: { id: true, name: true } }),
+      prisma.user.findMany({ select: { id: true, email: true } }),
+    ]);
+    const deptByName = new Map(departments.map((d) => [d.name.toLowerCase(), d.id]));
+    const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u.id]));
+
+    let createdCount = 0;
+    let skippedCount = 0;
+    const errors = [];
+
+    for (const row of rows) {
+      try {
+        const deptName = (row.department || row.departamento || '').toLowerCase();
+        const assignedEmail = (row.assignedemail || row.responsavel || '').toLowerCase();
+        const parsed = createAssetSchema.parse({
+          assetTag: row.assettag || row.patrimonio || '',
+          name: row.name || row.nome || '',
+          type: (row.type || row.tipo || 'NOTEBOOK').toUpperCase(),
+          status: (row.status || row.estado || 'IN_STOCK').toUpperCase(),
+          serialNumber: row.serialnumber || row.serie || null,
+          manufacturer: row.manufacturer || row.fabricante || null,
+          model: row.model || row.modelo || null,
+          departmentId: deptName ? deptByName.get(deptName) || null : null,
+          assignedToId: assignedEmail ? userByEmail.get(assignedEmail) || null : null,
+          notes: row.notes || row.observacoes || null,
+        });
+
+        const exists = await prisma.asset.findUnique({ where: { assetTag: parsed.assetTag } });
+        if (exists) {
+          skippedCount += 1;
+          errors.push({ row: row._rowNumber, message: `Patrimônio ${parsed.assetTag} já existe.` });
+          continue;
+        }
+
+        await this.create(parsed, user, meta);
+        createdCount += 1;
+      } catch (err) {
+        skippedCount += 1;
+        errors.push({
+          row: row._rowNumber,
+          message: err?.issues?.[0]?.message || err?.message || 'Linha inválida.',
+        });
+      }
+    }
+
+    return { createdCount, skippedCount, errors };
   },
 };

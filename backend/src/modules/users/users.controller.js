@@ -78,6 +78,19 @@ export const usersController = {
       return next(err);
     }
   },
+
+  async importCsv(req, res, next) {
+    try {
+      const data = await usersService.importCsv(
+        req.body.csv,
+        req.user.id,
+        getRequestMeta(req)
+      );
+      return res.status(200).json({ data });
+    } catch (err) {
+      return next(err);
+    }
+  },
 };
 
 export default usersController;
