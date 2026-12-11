@@ -36,9 +36,8 @@ jobs:
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
       - run: npm --prefix backend ci
-      - run: npx --prefix backend prisma generate
-      - run: npx --prefix backend prisma migrate deploy
-        working-directory: backend
+      - run: npm --prefix backend run prisma:generate
+      - run: npm --prefix backend run prisma:migrate:deploy
       - run: npm --prefix backend run lint
       - run: npm --prefix backend test
 
