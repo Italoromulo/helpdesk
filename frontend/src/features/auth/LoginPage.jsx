@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Input } from '../../components/ui/Input.jsx';
+import { ThemeSwitcher } from '../../components/ui/ThemeSwitcher.jsx';
 import { AuthLayout } from './AuthLayout.jsx';
 import { getAuthErrorMessage, getHomeRouteForUser, isValidEmail } from './authUtils.js';
 
@@ -109,6 +110,9 @@ export function LoginPage() {
         </span>
       }
     >
+      <div className="mb-4 flex justify-end">
+        <ThemeSwitcher />
+      </div>
       {mfaToken ? (
         <form onSubmit={handleMfaSubmit} className="space-y-4">
           {apiError && <Alert variant="error">{apiError}</Alert>}

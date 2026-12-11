@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext.jsx';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
+import { FontScaleSettings } from '../../components/ui/FontScaleSettings.jsx';
 import { Input } from '../../components/ui/Input.jsx';
 
 export default function SecurityPage() {
@@ -253,6 +254,8 @@ export default function SecurityPage() {
           </form>
         </section>
       ) : null}
+
+      <FontScaleSettings />
     </div>
   );
 }

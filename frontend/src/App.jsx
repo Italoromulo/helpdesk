@@ -1,4 +1,11 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  applyFontScale,
+  applyTheme,
+  getInitialFontScale,
+  getInitialTheme,
+} from './utils/theme.js';
 import { AuthProvider, useAuth } from './contexts/AuthContext.jsx';
 import { ProtectedRoute } from './components/layout/ProtectedRoute.jsx';
 import { AppLayout } from './components/layout/AppLayout.jsx';
@@ -32,6 +39,11 @@ function HomeRedirect() {
 }
 
 export default function App() {
+  useEffect(() => {
+    applyTheme(getInitialTheme());
+    applyFontScale(getInitialFontScale());
+  }, []);
+
   return (
     <BrowserRouter>
       <AuthProvider>

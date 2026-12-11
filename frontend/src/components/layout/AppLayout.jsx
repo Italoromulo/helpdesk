@@ -24,6 +24,7 @@ import {
   CalendarClock,
   Tv,
 } from 'lucide-react';
+import { ThemeSwitcher } from '../ui/ThemeSwitcher.jsx';
 import { apiClient } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { ROLE_LABELS, ROLE_VARIANTS } from '../../utils/labels.js';
@@ -380,6 +381,7 @@ export function AppLayout({ children }) {
                 Ctrl K
               </kbd>
             </button>
+            <ThemeSwitcher compact />
             <NotificationBell />
             {location.pathname !== '/tickets/new' && (
               <Link to="/tickets/new">

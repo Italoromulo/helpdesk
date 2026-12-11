@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, Clock, FolderTree, Lock, Pencil, Plus, Power, Zap } from 'lucide-react';
+import { Building2, Clock, FolderTree, Lock, Pencil, Plus, Power, Type, Zap } from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { EmptyState } from '../../components/ui/EmptyState.jsx';
+import { FontScaleSettings } from '../../components/ui/FontScaleSettings.jsx';
 import { Input } from '../../components/ui/Input.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Select } from '../../components/ui/Select.jsx';
@@ -63,6 +64,16 @@ const RESOURCE_CONFIG = {
     createLabel: '',
     endpoint: '/sla',
     icon: Clock,
+  },
+  appearance: {
+    key: 'appearance',
+    tabLabel: 'Aparência',
+    singular: 'Aparência',
+    article: 'a',
+    suffix: 'a',
+    createLabel: '',
+    endpoint: '',
+    icon: Type,
   },
 };
 
@@ -414,7 +425,7 @@ export default function CategoriesDepartmentsPage() {
           </p>
         </div>
 
-        {activeTab !== 'sla' && (
+        {activeTab !== 'sla' && activeTab !== 'appearance' && (
           <Button onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             {currentConfig.createLabel}
@@ -453,7 +464,7 @@ export default function CategoriesDepartmentsPage() {
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.tabLabel}</span>
-                {tab.key !== 'sla' && (
+                {tab.key !== 'sla' && tab.key !== 'appearance' && (
                   <span
                     className={[
                       'rounded-full px-2 py-0.5 text-xs tabular-nums',
@@ -485,6 +496,8 @@ export default function CategoriesDepartmentsPage() {
 
       {activeTab === 'sla' ? (
         <SlaSettingsPanel />
+      ) : activeTab === 'appearance' ? (
+        <FontScaleSettings />
       ) : (
         <Table
           columns={columns}

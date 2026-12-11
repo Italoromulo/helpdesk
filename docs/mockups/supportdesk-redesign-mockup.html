@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SupportDesk — Mockup Glassmorphism Óptico</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-deep: #040908;
+      --ink-primary: #f2fbf7;
+      --ink-secondary: #b5ccc3;
+      --ink-faint: #7b968c;
+      --emerald: #10b981;
+      --cyan: #22d3ee;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+      --info: #38bdf8;
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-deep);
+      color: var(--ink-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Camada de luzes vibrantes atrás do vidro para gerar refração real */
+    .ambient-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(circle at 12% 20%, rgba(16, 185, 129, 0.36), transparent 38%),
+        radial-gradient(circle at 84% 18%, rgba(34, 211, 238, 0.28), transparent 36%),
+        radial-gradient(circle at 65% 78%, rgba(20, 184, 166, 0.32), transparent 42%),
+        radial-gradient(circle at 26% 85%, rgba(13, 82, 69, 0.45), transparent 45%),
+        linear-gradient(160deg, #040908 0%, #071311 55%, #040a09 100%);
+    }
+
+    .ambient-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background-image:
+        linear-gradient(to right, rgba(167, 243, 208, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(167, 243, 208, 0.045) 1px, transparent 1px);
+      background-size: 38px 38px;
+      mask-image: radial-gradient(circle at center, black 40%, transparent 92%);
+    }
+
+    /* Classe base de vidro óptico com brilho diagonal, borda especular e textura fosca */
+    .glass-surface {
+      position: relative;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.11) 0%,
+        rgba(255, 255, 255, 0.045) 48%,
+        rgba(16, 185, 129, 0.04) 100%
+      );
+      backdrop-filter: blur(26px) saturate(185%) brightness(1.06);
+      -webkit-backdrop-filter: blur(26px) saturate(185%) brightness(1.06);
+      border-top: 1px solid rgba(255, 255, 255, 0.28);
+      border-left: 1px solid rgba(255, 255, 255, 0.18);
+      border-right: 1px solid rgba(255, 255, 255, 0.07);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow:
+        0 24px 52px -14px rgba(0, 0, 0, 0.62),
+        inset 0 1px 1px rgba(255, 255, 255, 0.22),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+    }
+
+    .glass-surface::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Barra superior do visualizador */
+    .mockup-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 22px;
+      background: rgba(6, 13, 12, 0.65);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 13px;
+    }
+
+    .mockup-toolbar__title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+
+    .mockup-toolbar__badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #86efac;
+      border: 1px solid rgba(134, 239, 172, 0.35);
+    }
+
+    .mockup-tabs {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      gap: 4px;
+    }
+
+    .mockup-tab {
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+
+    .mockup-tab:hover {
+      color: #ffffff;
+    }
+
+    .mockup-tab.is-active {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(34, 211, 238, 0.2));
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 20px rgba(16, 185, 129, 0.25);
+    }
+
+    .mockup-stage {
+      padding: 24px;
+      min-height: calc(100vh - 54px);
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+    }
+
+    .screen-frame {
+      position: relative;
+      display: none;
+      width: 100%;
+      max-width: 1340px;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: rgba(8, 17, 15, 0.42);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      border-top: 1px solid rgba(255, 255, 255, 0.24);
+      border-left: 1px solid rgba(255, 255, 255, 0.16);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
+    }
+
+    .screen-frame.is-active {
+      display: block;
+    }
+
+    /* Orbes internos passando diretamente atrás dos painéis de vidro */
+    .stage-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(42px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .stage-orb--emerald {
+      width: 340px;
+      height: 340px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.55), transparent 70%);
+      top: -60px;
+      right: 12%;
+    }
+
+    .stage-orb--cyan {
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.42), transparent 70%);
+      bottom: -40px;
+      left: 34%;
+    }
+
+    .stage-orb--teal {
+      width: 260px;
+      height: 260px;
+      background: radial-gradient(circle, rgba(45, 212, 191, 0.36), transparent 70%);
+      top: 42%;
+      left: 8%;
+    }
+
+    /* ============================================================
+       TELA 1: LOGIN GLASSMORPHISM ÓPTICO
+       ============================================================ */
+    .login-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 45% 55%;
+      min-height: 760px;
+    }
+
+    .login-brand {
+      position: relative;
+      padding: 46px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+      background: linear-gradient(
+        155deg,
+        rgba(16, 185, 129, 0.14) 0%,
+        rgba(8, 22, 19, 0.45) 55%,
+        rgba(34, 211, 238, 0.08) 100%
+      );
+      backdrop-filter: blur(18px);
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark__icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.24), rgba(16, 185, 129, 0.22));
+      border-top: 1px solid rgba(255, 255, 255, 0.45);
+      border-left: 1px solid rgba(255, 255, 255, 0.3);
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.25);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #d1fae5;
+    }
+
+    .telemetry-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #a7f3d0;
+      margin-bottom: 22px;
+    }
+
+    .telemetry-pill__dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 12px #34d399;
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .login-brand__title {
+      font-size: 33px;
+      line-height: 1.16;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 14px;
+    }
+
+    .login-brand__subtitle {
+      font-size: 15px;
+      color: var(--ink-secondary);
+      max-width: 40ch;
+      line-height: 1.6;
+    }
+
+    .telemetry-cards {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 26px;
+    }
+
+    .glass-mini {
+      padding: 15px 16px;
+      border-radius: var(--radius-md);
+    }
+
+    .glass-mini__label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-faint);
+    }
+
+    .glass-mini__val {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 600;
+      color: #a7f3d0;
+    }
+
+    .login-pillars {
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-top: 22px;
+      display: grid;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .pillar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .pillar__code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.34);
+      color: #a5f3fc;
+    }
+
+    .login-main {
+      padding: 48px 56px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .login-glass-panel {
+      width: 100%;
+      max-width: 424px;
+      padding: 36px 34px;
+      border-radius: var(--radius-lg);
+      z-index: 1;
+    }
+
+    .login-card__title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .login-card__desc {
+      margin-top: 6px;
+      margin-bottom: 26px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .field-group {
+      margin-bottom: 18px;
+    }
+
+    .field-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 7px;
+    }
+
+    .field-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .field-link {
+      font-size: 12.5px;
+      color: #86efac;
+      text-decoration: none;
+    }
+
+    .field-link:hover {
+      text-decoration: underline;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 43px;
+      padding: 0 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(10px);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 14px;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+      transition: all 150ms ease;
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: rgba(110, 231, 183, 0.65);
+      background: rgba(255, 255, 255, 0.1);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22), 0 0 22px rgba(16, 185, 129, 0.18);
+    }
+
+    .toggle-pass {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    .btn-cyber {
+      width: 100%;
+      height: 44px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.85) 0%, rgba(13, 148, 136, 0.78) 100%);
+      backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.42),
+        0 10px 28px rgba(16, 185, 129, 0.32);
+      transition: transform 120ms ease, filter 150ms ease, box-shadow 150ms ease;
+    }
+
+    .btn-cyber:hover {
+      filter: brightness(1.1);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.5),
+        0 14px 34px rgba(16, 185, 129, 0.42);
+    }
+
+    .demo-fill {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .demo-fill__label {
+      display: block;
+      font-size: 12px;
+      color: var(--ink-faint);
+      margin-bottom: 10px;
+    }
+
+    .demo-fill__chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(10px);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: all 140ms ease;
+    }
+
+    .chip-btn:hover {
+      border-color: rgba(110, 231, 183, 0.55);
+      background: rgba(16, 185, 129, 0.22);
+      color: #ecfdf5;
+    }
+
+    .login-footer-note {
+      margin-top: 18px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      text-align: center;
+    }
+
+    /* ============================================================
+       TELA 2: TELA INICIAL GLASSMORPHISM ÓPTICO
+       ============================================================ */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 248px 1fr;
+      min-height: 760px;
+    }
+
+    .sidebar {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+      backdrop-filter: blur(26px) saturate(165%);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      border-right: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .sidebar__brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px 20px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .nav-group {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 20px;
+    }
+
+    .nav-group__title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-faint);
+      padding: 6px 10px 4px;
+      letter-spacing: 0.04em;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+
+    .nav-item.is-active {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(34, 211, 238, 0.12));
+      border-top: 1px solid rgba(255, 255, 255, 0.28);
+      border-left: 1px solid rgba(255, 255, 255, 0.18);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      color: #ecfdf5;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .nav-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .sidebar__user {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(34, 211, 238, 0.65));
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .sidebar__user-name {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .sidebar__user-role {
+      font-size: 11.5px;
+      color: #86efac;
+    }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 60px;
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 0 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .command-search {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 360px;
+      max-width: 100%;
+      height: 36px;
+      padding: 0 12px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: var(--radius-sm);
+      color: var(--ink-secondary);
+      font-size: 13px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .kbd {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+
+    .topbar__actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(110, 231, 183, 0.35);
+      padding: 5px 11px;
+      border-radius: 999px;
+      backdrop-filter: blur(10px);
+    }
+
+    .live-badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 10px #34d399;
+    }
+
+    .btn-cta {
+      height: 36px;
+      padding: 0 16px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.85), rgba(13, 148, 136, 0.78));
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 22px rgba(16, 185, 129, 0.28);
+    }
+
+    .workspace-content {
+      padding: 26px 28px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .page-head__title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .page-head__sub {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      margin-top: 3px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .kpi-glass {
+      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      transition: transform 150ms ease, border-color 150ms ease;
+    }
+
+    .kpi-glass:hover {
+      transform: translateY(-2px);
+      border-top-color: rgba(255, 255, 255, 0.45);
+    }
+
+    .kpi-glass__label {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    .kpi-glass__value {
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+    }
+
+    .kpi-glass__delta {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-faint);
+    }
+
+    .kpi-glass__delta.is-danger {
+      color: var(--danger);
+    }
+
+    .table-glass {
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .filter-bar {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .filter-pill.is-active {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: rgba(167, 243, 208, 0.5);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .filter-search {
+      height: 34px;
+      width: 240px;
+      padding: 0 11px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--ink-primary);
+    }
+
+    .filter-search:focus {
+      outline: none;
+      border-color: rgba(110, 231, 183, 0.65);
+    }
+
+    .tickets-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+
+    .tickets-table th {
+      padding: 12px 18px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .tickets-table td {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      vertical-align: middle;
+    }
+
+    .tickets-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .tickets-table tbody tr:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .protocol {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #86efac;
+    }
+
+    .ticket-title {
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .ticket-meta {
+      font-size: 12px;
+      color: var(--ink-faint);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+    .badge--open {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(125, 211, 252, 0.38);
+      color: #bae6fd;
+    }
+
+    .badge--warn {
+      background: rgba(251, 191, 36, 0.18);
+      border-color: rgba(252, 211, 77, 0.38);
+      color: #fde68a;
+    }
+
+    .badge--danger {
+      background: rgba(251, 113, 133, 0.2);
+      border-color: rgba(253, 164, 175, 0.42);
+      color: #fecdd3;
+    }
+
+    .badge--ok {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(110, 231, 183, 0.4);
+      color: #a7f3d0;
+    }
+
+    .sla-time {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+
+    @media (max-width: 960px) {
+      .login-shell,
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+      .login-brand {
+        border-right: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .sidebar {
+        display: none;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-backdrop"></div>
+  <div class="ambient-grid"></div>
+
+  <header class="mockup-toolbar">
+    <div class="mockup-toolbar__title">
+      <span>SupportDesk UI Concept</span>
+      <span class="mockup-toolbar__badge">Glassmorphism Óptico</span>
+    </div>
+    <nav class="mockup-tabs" aria-label="Alternar tela do mockup">
+      <button type="button" class="mockup-tab is-active" data-target="login-screen">
+        Tela de Login
+      </button>
+      <button type="button" class="mockup-tab" data-target="home-screen">
+        Tela Inicial (Central de Chamados)
+      </button>
+    </nav>
+  </header>
+
+  <main class="mockup-stage">
+    <!-- ======================================================
+         MOCKUP 1: TELA DE LOGIN
+         ====================================================== -->
+    <section id="login-screen" class="screen-frame is-active" aria-label="Mockup Tela de Login">
+      <div class="stage-orb stage-orb--emerald"></div>
+      <div class="stage-orb stage-orb--cyan"></div>
+      <div class="stage-orb stage-orb--teal"></div>
+
+      <div class="login-shell">
+        <aside class="login-brand">
+          <div class="brand-mark">
+            <span class="brand-mark__icon">SD</span>
+            <span>SupportDesk</span>
+          </div>
+
+          <div>
+            <div class="telemetry-pill">
+              <span class="telemetry-pill__dot"></span>
+              <span>SISTEMA ONLINE • SLA MONITOR ATIVO</span>
+            </div>
+            <h1 class="login-brand__title">
+              Central de operações de TI em tempo real.
+            </h1>
+            <p class="login-brand__subtitle">
+              Triagem inteligente, rastreamento de SLA com pausa automática e controle completo de
+              ativos e mudanças ITIL.
+            </p>
+
+            <div class="telemetry-cards">
+              <div class="glass-mini glass-surface">
+                <div class="glass-mini__label">SLA CUMPRIDO</div>
+                <div class="glass-mini__val">98.4%</div>
+              </div>
+              <div class="glass-mini glass-surface">
+                <div class="glass-mini__label">TEMPO MÉDIO</div>
+                <div class="glass-mini__val">1h 18m</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="login-pillars">
+            <div class="pillar">
+              <span class="pillar__code">SSE</span>
+              <span>Atualização instantânea de fila, alertas e Wallboard sem recarregar.</span>
+            </div>
+            <div class="pillar">
+              <span class="pillar__code">2FA</span>
+              <span>Sessão protegida com JWT em memória, cookie HttpOnly e TOTP.</span>
+            </div>
+          </div>
+        </aside>
+
+        <div class="login-main">
+          <div class="login-glass-panel glass-surface">
+            <h2 class="login-card__title">Acessar plataforma</h2>
+            <p class="login-card__desc">
+              Autentique-se com seu e-mail corporativo para continuar.
+            </p>
+
+            <form id="mockup-login-form" onsubmit="event.preventDefault();">
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label class="field-label" for="login-email">E-mail corporativo</label>
+                </div>
+                <input
+                  id="login-email"
+                  type="email"
+                  class="text-input"
+                  value="tecnico@supportdesk.local"
+                  placeholder="voce@empresa.com"
+                />
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label class="field-label" for="login-password">Senha</label>
+                  <a href="#recuperar" class="field-link" onclick="event.preventDefault();">
+                    Esqueci minha senha
+                  </a>
+                </div>
+                <div class="input-wrap">
+                  <input
+                    id="login-password"
+                    type="password"
+                    class="text-input"
+                    value="Tecnico@123"
+                    placeholder="••••••••"
+                  />
+                  <button type="button" id="toggle-pass-btn" class="toggle-pass">MOSTRAR</button>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-cyber">Entrar no SupportDesk</button>
+            </form>
+
+            <div class="demo-fill">
+              <span class="demo-fill__label">Atalho rápido de perfil (demo):</span>
+              <div class="demo-fill__chips">
+                <button type="button" class="chip-btn" data-email="colaborador@supportdesk.local" data-pass="Colaborador@123">
+                  Colaborador
+                </button>
+                <button type="button" class="chip-btn" data-email="tecnico@supportdesk.local" data-pass="Tecnico@123">
+                  Técnico
+                </button>
+                <button type="button" class="chip-btn" data-email="admin@supportdesk.local" data-pass="Admin@123">
+                  Administrador
+                </button>
+              </div>
+            </div>
+
+            <p class="login-footer-note">
+              Não possui acesso? <a href="#cadastro" class="field-link" onclick="event.preventDefault();">Criar conta</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         MOCKUP 2: TELA INICIAL (COMMAND CENTER GLASSMORPHISM)
+         ====================================================== -->
+    <section id="home-screen" class="screen-frame" aria-label="Mockup Tela Inicial">
+      <div class="stage-orb stage-orb--emerald"></div>
+      <div class="stage-orb stage-orb--cyan"></div>
+      <div class="stage-orb stage-orb--teal"></div>
+
+      <div class="app-shell">
+        <aside class="sidebar">
+          <div>
+            <div class="sidebar__brand">
+              <span class="brand-mark__icon">SD</span>
+              <span>SupportDesk</span>
+            </div>
+
+            <div class="nav-group">
+              <div class="nav-group__title">OPERAÇÃO</div>
+              <a class="nav-item is-active">
+                <span>Chamados</span>
+                <span class="nav-count">14</span>
+              </a>
+              <a class="nav-item"><span>Novo chamado</span></a>
+              <a class="nav-item"><span>Base de conhecimento</span></a>
+              <a class="nav-item"><span>Ativos &amp; QR</span></a>
+            </div>
+
+            <div class="nav-group">
+              <div class="nav-group__title">ITIL &amp; TELEMETRIA</div>
+              <a class="nav-item"><span>Wallboard (TV)</span></a>
+              <a class="nav-item"><span>Problemas</span></a>
+              <a class="nav-item"><span>Mudanças</span></a>
+              <a class="nav-item"><span>Status dos serviços</span></a>
+            </div>
+          </div>
+
+          <div class="sidebar__user glass-surface">
+            <div class="avatar">TS</div>
+            <div>
+              <div class="sidebar__user-name">Técnico SupportDesk</div>
+              <div class="sidebar__user-role">Plantão ativo</div>
+            </div>
+          </div>
+        </aside>
+
+        <div class="workspace">
+          <header class="topbar">
+            <div class="command-search">
+              <span>Buscar protocolo, ativo ou artigo...</span>
+              <span class="kbd">Ctrl K</span>
+            </div>
+            <div class="topbar__actions">
+              <span class="live-badge">SSE CONECTADO</span>
+              <button type="button" class="btn-cta">+ Abrir chamado</button>
+            </div>
+          </header>
+
+          <div class="workspace-content">
+            <div>
+              <h1 class="page-head__title">Central de Chamados</h1>
+              <p class="page-head__sub">
+                Monitoramento ativo de fila, prioridades e contagem regressiva de SLA.
+              </p>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-glass glass-surface">
+                <div class="kpi-glass__label">Chamados abertos</div>
+                <div class="kpi-glass__value">14</div>
+                <div class="kpi-glass__delta">04 na fila sem técnico</div>
+              </div>
+              <div class="kpi-glass glass-surface">
+                <div class="kpi-glass__label">Em atendimento</div>
+                <div class="kpi-glass__value">09</div>
+                <div class="kpi-glass__delta">03 aguardando retorno</div>
+              </div>
+              <div class="kpi-glass glass-surface">
+                <div class="kpi-glass__label">SLA em atenção</div>
+                <div class="kpi-glass__value">02</div>
+                <div class="kpi-glass__delta is-danger">Vencimento &lt; 45 min</div>
+              </div>
+              <div class="kpi-glass glass-surface">
+                <div class="kpi-glass__label">Resolvidos hoje</div>
+                <div class="kpi-glass__value">11</div>
+                <div class="kpi-glass__delta">Média: 1h 42m</div>
+              </div>
+            </div>
+
+            <div class="table-glass glass-surface">
+              <div class="filter-bar">
+                <div class="filter-pills">
+                  <button type="button" class="filter-pill is-active" data-status="ALL">Todos (4)</button>
+                  <button type="button" class="filter-pill" data-status="OPEN">Abertos</button>
+                  <button type="button" class="filter-pill" data-status="IN_PROGRESS">Em atendimento</button>
+                  <button type="button" class="filter-pill" data-status="CRITICAL">Críticos</button>
+                </div>
+                <input
+                  id="ticket-search-input"
+                  type="search"
+                  class="filter-search"
+                  placeholder="Filtrar protocolo ou título..."
+                />
+              </div>
+
+              <table class="tickets-table">
+                <thead>
+                  <tr>
+                    <th>PROTOCOLO</th>
+                    <th>ASSUNTO</th>
+                    <th>PRIORIDADE</th>
+                    <th>STATUS</th>
+                    <th>SLA RESTANTE</th>
+                    <th>RESPONSÁVEL</th>
+                  </tr>
+                </thead>
+                <tbody id="tickets-tbody">
+                  <tr data-status="OPEN" data-priority="CRITICAL">
+                    <td class="protocol">SD-2026-00418</td>
+                    <td>
+                      <div class="ticket-title">Falha de autenticação na VPN corporativa</div>
+                      <div class="ticket-meta">Rede e Internet • Mariana Costa (Financeiro)</div>
+                    </td>
+                    <td><span class="badge badge--danger">Crítica</span></td>
+                    <td><span class="badge badge--open">Aberto</span></td>
+                    <td class="sla-time" style="color: var(--danger)">00h 24m</td>
+                    <td>Na fila</td>
+                  </tr>
+                  <tr data-status="IN_PROGRESS" data-priority="HIGH">
+                    <td class="protocol">SD-2026-00417</td>
+                    <td>
+                      <div class="ticket-title">Notebook não reconhece segundo monitor USB-C</div>
+                      <div class="ticket-meta">Hardware • Lucas Almeida (RH)</div>
+                    </td>
+                    <td><span class="badge badge--warn">Alta</span></td>
+                    <td><span class="badge badge--warn">Em atendimento</span></td>
+                    <td class="sla-time">03h 10m</td>
+                    <td>Técnico SupportDesk</td>
+                  </tr>
+                  <tr data-status="OPEN" data-priority="MEDIUM">
+                    <td class="protocol">SD-2026-00416</td>
+                    <td>
+                      <div class="ticket-title">Solicitação de acesso ao ERP módulo compras</div>
+                      <div class="ticket-meta">Acesso e permissões • Rafael Souza (Compras)</div>
+                    </td>
+                    <td><span class="badge badge--open">Média</span></td>
+                    <td><span class="badge badge--open">Aberto</span></td>
+                    <td class="sla-time">14h 40m</td>
+                    <td>Na fila</td>
+                  </tr>
+                  <tr data-status="IN_PROGRESS" data-priority="LOW">
+                    <td class="protocol">SD-2026-00415</td>
+                    <td>
+                      <div class="ticket-title">Configurar assinatura corporativa no Outlook</div>
+                      <div class="ticket-meta">E-mail • Beatriz Lima (Comercial)</div>
+                    </td>
+                    <td><span class="badge badge--ok">Baixa</span></td>
+                    <td><span class="badge badge--ok">Resolvido</span></td>
+                    <td class="sla-time" style="color: #86efac">Cumprido</td>
+                    <td>Técnico SupportDesk</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll('.mockup-tab');
+    const frames = document.querySelectorAll('.screen-frame');
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        tabs.forEach((t) => t.classList.remove('is-active'));
+        frames.forEach((f) => f.classList.remove('is-active'));
+        tab.classList.add('is-active');
+        document.getElementById(tab.dataset.target).classList.add('is-active');
+      });
+    });
+
+    const passInput = document.getElementById('login-password');
+    const emailInput = document.getElementById('login-email');
+    const togglePassBtn = document.getElementById('toggle-pass-btn');
+
+    togglePassBtn.addEventListener('click', () => {
+      const hidden = passInput.type === 'password';
+      passInput.type = hidden ? 'text' : 'password';
+      togglePassBtn.textContent = hidden ? 'OCULTAR' : 'MOSTRAR';
+    });
+
+    document.querySelectorAll('.chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        emailInput.value = btn.dataset.email;
+        passInput.value = btn.dataset.pass;
+      });
+    });
+
+    document.getElementById('mockup-login-form').addEventListener('submit', () => {
+      tabs[1].click();
+    });
+
+    const filterPills = document.querySelectorAll('.filter-pill');
+    const searchInput = document.getElementById('ticket-search-input');
+    const rows = document.querySelectorAll('#tickets-tbody tr');
+    let currentFilter = 'ALL';
+
+    function applyTicketFilters() {
+      const q = searchInput.value.trim().toLowerCase();
+      rows.forEach((row) => {
+        const statusMatch =
+          currentFilter === 'ALL' ||
+          (currentFilter === 'CRITICAL' && row.dataset.priority === 'CRITICAL') ||
+          row.dataset.status === currentFilter;
+        const textMatch = !q || row.textContent.toLowerCase().includes(q);
+        row.style.display = statusMatch && textMatch ? '' : 'none';
+      });
+    }
+
+    filterPills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        filterPills.forEach((p) => p.classList.remove('is-active'));
+        pill.classList.add('is-active');
+        currentFilter = pill.dataset.status;
+        applyTicketFilters();
+      });
+    });
+
+    searchInput.addEventListener('input', applyTicketFilters);
+  </script>
+</body>
+</html>
