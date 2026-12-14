@@ -42,6 +42,9 @@ export default function AutomationsPage() {
   const [retryingId, setRetryingId] = useState(null);
   const [whName, setWhName] = useState('');
   const [whUrl, setWhUrl] = useState('');
+  const [whFormat, setWhFormat] = useState('JSON');
+  const [testingWhId, setTestingWhId] = useState(null);
+  const [whTestMsg, setWhTestMsg] = useState('');
   const [emailFrom, setEmailFrom] = useState('colaborador@supportdesk.local');
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
@@ -345,8 +348,9 @@ export default function AutomationsPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-lg border border-[#E2E4DF] bg-white p-5 space-y-4">
           <h3 className="text-sm font-semibold text-[#11161A]">
-            Webhooks de Saída (Slack / Teams / Discord)
+            Webhooks de Saída (JSON / Slack / Discord / Teams)
           </h3>
+          {whTestMsg ? <Alert variant="info">{whTestMsg}</Alert> : null}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -355,10 +359,12 @@ export default function AutomationsPage() {
                 await apiClient.post('/webhooks', {
                   name: whName.trim(),
                   url: whUrl.trim(),
+                  format: whFormat,
                   events: ['TICKET_CREATED', 'SLA_BREACHED'],
                 });
                 setWhName('');
                 setWhUrl('');
+                setWhFormat('JSON');
                 await loadData();
               } catch (err) {
                 setError(err?.message || 'Não foi possível cadastrar o webhook.');
@@ -371,14 +377,24 @@ export default function AutomationsPage() {
               value={whName}
               onChange={(e) => setWhName(e.target.value)}
               placeholder="Nome (ex.: Canal TI)"
-              className="rounded-md border border-[#D4D6D0] px-2.5 py-1.5 text-xs sm:col-span-4"
+              className="rounded-md border border-[#D4D6D0] px-2.5 py-1.5 text-xs sm:col-span-3"
             />
+            <select
+              value={whFormat}
+              onChange={(e) => setWhFormat(e.target.value)}
+              className="rounded-md border border-[#D4D6D0] bg-white px-2 py-1.5 text-xs sm:col-span-2"
+            >
+              <option value="JSON">JSON</option>
+              <option value="SLACK">Slack</option>
+              <option value="DISCORD">Discord</option>
+              <option value="TEAMS">Teams</option>
+            </select>
             <input
               type="url"
               value={whUrl}
               onChange={(e) => setWhUrl(e.target.value)}
               placeholder="https://hooks.slack.com/..."
-              className="rounded-md border border-[#D4D6D0] px-2.5 py-1.5 text-xs sm:col-span-6"
+              className="rounded-md border border-[#D4D6D0] px-2.5 py-1.5 text-xs sm:col-span-5"
             />
             <Button type="submit" size="sm" className="sm:col-span-2">
               Salvar
@@ -389,21 +405,51 @@ export default function AutomationsPage() {
           ) : (
             <ul className="divide-y divide-[#E2E4DF] text-xs">
               {webhooks.map((wh) => (
-                <li key={wh.id} className="flex items-center justify-between py-2">
+                <li key={wh.id} className="flex items-center justify-between gap-2 py-2">
                   <div className="min-w-0">
-                    <p className="font-medium text-[#11161A]">{wh.name}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-medium text-[#11161A]">{wh.name}</p>
+                      <Badge variant="default">{wh.format || 'JSON'}</Badge>
+                    </div>
                     <p className="truncate font-mono text-[11px] text-[#6E7781]">{wh.url}</p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={async () => {
-                      await apiClient.delete(`/webhooks/${wh.id}`);
-                      await loadData();
-                    }}
-                  >
-                    Remover
-                  </Button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={testingWhId === wh.id}
+                      onClick={async () => {
+                        setTestingWhId(wh.id);
+                        setWhTestMsg('');
+                        try {
+                          const res = await apiClient.post(`/webhooks/${wh.id}/test`, {});
+                          const d = res?.data;
+                          setWhTestMsg(
+                            d?.success
+                              ? `Teste "${wh.name}" enviado com sucesso (HTTP ${d.statusCode || 200}).`
+                              : `Falha ao testar "${wh.name}": ${d?.errorMessage || 'erro'}`
+                          );
+                          await loadData();
+                        } catch (err) {
+                          setError(err?.message || 'Não foi possível testar o webhook.');
+                        } finally {
+                          setTestingWhId(null);
+                        }
+                      }}
+                    >
+                      {testingWhId === wh.id ? 'Testando...' : 'Testar'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        await apiClient.delete(`/webhooks/${wh.id}`);
+                        await loadData();
+                      }}
+                    >
+                      Remover
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

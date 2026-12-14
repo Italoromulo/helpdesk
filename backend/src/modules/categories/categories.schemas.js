@@ -23,6 +23,7 @@ const createCategorySchema = {
   body: base.createSchema.body.extend({
     requiresApproval: z.boolean().optional(),
     formSchema: z.array(formFieldSchema).max(20).nullable().optional(),
+    defaultTasks: z.array(z.string().trim().min(1).max(160)).max(20).nullable().optional(),
   }),
 };
 
@@ -35,6 +36,7 @@ const updateCategorySchema = {
       active: z.boolean().optional(),
       requiresApproval: z.boolean().optional(),
       formSchema: z.array(formFieldSchema).max(20).nullable().optional(),
+      defaultTasks: z.array(z.string().trim().min(1).max(160)).max(20).nullable().optional(),
     })
     .refine((data) => Object.keys(data).length > 0, {
       message: 'At least one field must be provided',

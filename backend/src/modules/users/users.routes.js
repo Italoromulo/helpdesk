@@ -30,6 +30,8 @@ router.get('/technicians', usersController.listTechnicians);
 router.post('/', validate(createUserSchema), usersController.create);
 router.post('/import', validate(importUsersCsvSchema), usersController.importCsv);
 router.get('/:id', validate(getUserByIdSchema), usersController.getById);
+router.get('/:id/gdpr-export', validate(getUserByIdSchema), usersController.exportGdpr);
+router.post('/:id/anonymize', validate(getUserByIdSchema), usersController.anonymize);
 router.patch('/:id', validate(updateUserSchema), usersController.update);
 router.patch('/:id/status', validate(updateUserStatusSchema), usersController.setStatus);
 

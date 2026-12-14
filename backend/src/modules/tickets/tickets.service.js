@@ -226,6 +226,7 @@ export const ticketsService = {
         active: true,
         requiresApproval: true,
         formSchema: true,
+        defaultTasks: true,
       },
     });
 
@@ -297,6 +298,19 @@ export const ticketsService = {
             status: 'PENDING',
             requestedById: user.id,
           },
+        });
+      }
+
+      if (Array.isArray(category.defaultTasks) && category.defaultTasks.length > 0) {
+        await tx.ticketTask.createMany({
+          data: category.defaultTasks
+            .map((title) => String(title || '').trim())
+            .filter(Boolean)
+            .map((title, idx) => ({
+              ticketId: ticket.id,
+              title,
+              position: idx,
+            })),
         });
       }
 
@@ -1354,6 +1368,97 @@ export const ticketsService = {
     });
 
     return updatedSource;
+  },
+
+  async createLifecycleBatch(
+    { type, employeeName, employeeEmail, departmentName, effectiveDate, items },
+    user,
+    meta = {}
+  ) {
+    const activeCats = await prisma.category.findMany({
+      where: { active: true },
+      select: { id: true, name: true, formSchema: true },
+    });
+    if (activeCats.length === 0) {
+      throw new AppError('Nenhuma categoria ativa encontrada.', 400, 'NO_ACTIVE_CATEGORY');
+    }
+
+    const hasRequiredFields = (cat) =>
+      Array.isArray(cat.formSchema) && cat.formSchema.some((f) => f && f.required);
+
+    const pickCategory = (keywords) => {
+      const safeCats = activeCats.filter((c) => !hasRequiredFields(c));
+      const pool = safeCats.length > 0 ? safeCats : activeCats;
+      const found = pool.find((c) =>
+        keywords.some((kw) => c.name.toLowerCase().includes(kw))
+      );
+      return found ? found.id : pool[0].id;
+    };
+
+    const isOnboarding = type === 'ONBOARDING';
+    const prefix = isOnboarding ? 'Onboarding' : 'Offboarding';
+    const whenText = effectiveDate ? ` (data prevista: ${effectiveDate})` : '';
+    const deptText = departmentName ? ` — Departamento: ${departmentName}` : '';
+
+    const blueprints = {
+      EMAIL: {
+        categoryId: pickCategory(['e-mail', 'email']),
+        title: `${prefix}: ${isOnboarding ? 'Criar conta de e-mail' : 'Desativar e-mail corporativo'} para ${employeeName}`,
+        description: `Solicitação automática de ${prefix}${whenText}.${deptText}\nColaborador: ${employeeName} (${employeeEmail})`,
+        priority: isOnboarding ? 'MEDIUM' : 'HIGH',
+      },
+      ACCESS: {
+        categoryId: pickCategory(['acesso', 'permiss']),
+        title: `${prefix}: ${isOnboarding ? 'Provisionar acessos aos sistemas' : 'Revogar acessos e VPN'} de ${employeeName}`,
+        description: `Solicitação automática de ${prefix}${whenText}.${deptText}\nColaborador: ${employeeName} (${employeeEmail})`,
+        priority: isOnboarding ? 'HIGH' : 'CRITICAL',
+      },
+      HARDWARE: {
+        categoryId: pickCategory(['hardware', 'equip']),
+        title: `${prefix}: ${isOnboarding ? 'Preparar e entregar equipamento' : 'Recolher equipamento e cancelar termo'} de ${employeeName}`,
+        description: `Solicitação automática de ${prefix}${whenText}.${deptText}\nColaborador: ${employeeName} (${employeeEmail})`,
+        priority: 'MEDIUM',
+      },
+    };
+
+    const selected = (items && items.length > 0 ? items : ['EMAIL', 'ACCESS', 'HARDWARE'])
+      .filter((k) => blueprints[k]);
+
+    const createdTickets = [];
+    for (const key of selected) {
+      const bp = blueprints[key];
+      const ticket = await this.create(bp, user, meta);
+      createdTickets.push(ticket);
+    }
+
+    if (createdTickets.length > 1) {
+      const primaryId = createdTickets[0].id;
+      await prisma.ticketRelation.createMany({
+        data: createdTickets.slice(1).map((t) => ({
+          sourceTicketId: primaryId,
+          targetTicketId: t.id,
+          type: 'RELATED',
+          createdById: user.id,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
+    await auditService.log({
+      actorId: user.id,
+      action: 'LIFECYCLE_BATCH_CREATED',
+      entityType: 'Ticket',
+      entityId: createdTickets[0]?.id || null,
+      metadata: {
+        type,
+        employeeEmail,
+        ticketIds: createdTickets.map((t) => t.id),
+      },
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+
+    return { type, tickets: createdTickets };
   },
 };
 

@@ -459,6 +459,138 @@ export const usersService = {
 
     return { createdCount, skippedCount, errors };
   },
+
+  async exportGdprData(userId) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        ...USER_SELECT,
+        anonymizedAt: true,
+      },
+    });
+    if (!user) {
+      throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+
+    const [ticketsRequested, commentsAuthored, assignedAssets, ratingsSubmitted] =
+      await Promise.all([
+        prisma.ticket.findMany({
+          where: { requesterId: userId },
+          select: { id: true, protocol: true, title: true, status: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+        }),
+        prisma.ticketComment.findMany({
+          where: { authorId: userId },
+          select: { id: true, ticketId: true, content: true, isInternal: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+        }),
+        prisma.asset.findMany({
+          where: { assignedToId: userId },
+          select: { id: true, assetTag: true, name: true, serialNumber: true, custodyAcceptedAt: true },
+        }),
+        prisma.ticketRating.findMany({
+          where: { requesterId: userId },
+          select: { id: true, ticketId: true, score: true, comment: true, createdAt: true },
+        }),
+      ]);
+
+    return {
+      exportedAt: new Date().toISOString(),
+      user,
+      ticketsRequested,
+      commentsAuthored,
+      assignedAssets,
+      ratingsSubmitted,
+    };
+  },
+
+  async anonymizeUser(userId, actorId, meta = {}) {
+    if (userId === actorId) {
+      throw new AppError(
+        'Não é possível anonimizar o próprio usuário administrador.',
+        400,
+        'CANNOT_ANONYMIZE_SELF'
+      );
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true, active: true, anonymizedAt: true },
+    });
+    if (!existing) {
+      throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+    if (existing.anonymizedAt) {
+      throw new AppError('Usuário já foi anonimizado.', 400, 'ALREADY_ANONYMIZED');
+    }
+    if (existing.role === 'ADMIN' && existing.active) {
+      const otherAdmins = await prisma.user.count({
+        where: { role: 'ADMIN', active: true, id: { not: userId } },
+      });
+      if (otherAdmins === 0) {
+        throw new AppError(
+          'Não é possível anonimizar o último administrador ativo.',
+          409,
+          'LAST_ADMIN'
+        );
+      }
+    }
+
+    const anonEmail = `anon-${userId.slice(0, 8)}@anonymized.local`;
+
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: {
+          name: 'Usuário Anonimizado',
+          email: anonEmail,
+          active: false,
+          totpEnabled: false,
+          totpSecret: null,
+          isAvailable: false,
+          unavailableUntil: null,
+          onCallShift: null,
+          anonymizedAt: new Date(),
+        },
+        select: USER_SELECT,
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      await tx.passwordResetToken.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+
+      await tx.ticket.updateMany({
+        where: { technicianId: userId, status: { in: ['IN_PROGRESS', 'WAITING_USER'] } },
+        data: { technicianId: null, status: 'OPEN' },
+      });
+
+      await tx.asset.updateMany({
+        where: { assignedToId: userId },
+        data: { assignedToId: null, custodyAcceptedAt: null, custodyAcceptedByIp: null },
+      });
+
+      await auditService.log(
+        {
+          actorId,
+          action: 'USER_ANONYMIZED',
+          entityType: 'User',
+          entityId: userId,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+          details: { anonymizedEmail: anonEmail },
+        },
+        tx
+      );
+
+      return updated;
+    });
+  },
 };
 
 export default usersService;

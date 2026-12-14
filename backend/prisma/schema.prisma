@@ -160,6 +160,13 @@ model Department {
   assets   Asset[]
 }
 
+enum WebhookFormat {
+  JSON
+  SLACK
+  DISCORD
+  TEAMS
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   name         String
@@ -173,6 +180,7 @@ model User {
   isAvailable      Boolean   @default(true)
   unavailableUntil DateTime?
   onCallShift      String?
+  anonymizedAt     DateTime?
   createdAt        DateTime  @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -237,6 +245,7 @@ model Category {
   active           Boolean  @default(true)
   requiresApproval Boolean  @default(false)
   formSchema       Json?
+  defaultTasks     Json?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -690,6 +699,7 @@ model WebhookEndpoint {
   id        String   @id @default(uuid()) @db.Uuid
   name      String
   url       String
+  format    WebhookFormat @default(JSON)
   events    String[] @default([])
   secret    String?
   active    Boolean  @default(true)

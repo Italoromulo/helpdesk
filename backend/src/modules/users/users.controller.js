@@ -91,6 +91,28 @@ export const usersController = {
       return next(err);
     }
   },
+
+  async exportGdpr(req, res, next) {
+    try {
+      const data = await usersService.exportGdprData(req.params.id);
+      return res.status(200).json({ data });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async anonymize(req, res, next) {
+    try {
+      const user = await usersService.anonymizeUser(
+        req.params.id,
+        req.user.id,
+        getRequestMeta(req)
+      );
+      return res.status(200).json({ user });
+    } catch (err) {
+      return next(err);
+    }
+  },
 };
 
 export default usersController;

@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Upload, UserCheck, UserX, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  FileDown,
+  Pencil,
+  Plus,
+  Search,
+  ShieldAlert,
+  Upload,
+  UserCheck,
+  UserPlus,
+  UserX,
+  Users,
+} from 'lucide-react';
 import { apiClient } from '../../api/client.js';
 import { Alert } from '../../components/ui/Alert.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -49,6 +61,15 @@ export default function UsersPage() {
   const [importCsvText, setImportCsvText] = useState('');
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
+  const [lifecycleOpen, setLifecycleOpen] = useState(false);
+  const [lifecycleType, setLifecycleType] = useState('ONBOARDING');
+  const [lifecycleName, setLifecycleName] = useState('');
+  const [lifecycleEmail, setLifecycleEmail] = useState('');
+  const [lifecycleDept, setLifecycleDept] = useState('');
+  const [lifecycleRunning, setLifecycleRunning] = useState(false);
+  const [lifecycleResult, setLifecycleResult] = useState(null);
+  const [anonTarget, setAnonTarget] = useState(null);
+  const [anonymizing, setAnonymizing] = useState(false);
 
   // Create/Edit modal state
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -297,6 +318,40 @@ export default function UsersPage() {
               Editar
             </Button>
             <Button
+              variant="ghost"
+              size="sm"
+              title="Exportar dados LGPD (JSON)"
+              onClick={async () => {
+                try {
+                  const res = await apiClient.get(`/users/${row.id}/gdpr-export`);
+                  const blob = new Blob([JSON.stringify(res?.data || {}, null, 2)], {
+                    type: 'application/json',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `lgpd-${row.id.slice(0, 8)}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                } catch (err) {
+                  setError(err?.message || 'Não foi possível exportar os dados LGPD.');
+                }
+              }}
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              LGPD
+            </Button>
+            {!row.anonymizedAt ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Anonimizar dados pessoais (LGPD)"
+                onClick={() => setAnonTarget(row)}
+              >
+                <ShieldAlert className="h-3.5 w-3.5" />
+              </Button>
+            ) : null}
+            <Button
               variant={row.active ? 'secondary' : 'primary'}
               size="sm"
               onClick={() => openStatusModal(row)}
@@ -331,7 +386,21 @@ export default function UsersPage() {
             Cadastre colaboradores, técnicos e administradores, e controle o status de acesso.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setLifecycleResult(null);
+              setLifecycleName('');
+              setLifecycleEmail('');
+              setLifecycleDept('');
+              setLifecycleOpen(true);
+            }}
+          >
+            <UserPlus className="h-4 w-4" />
+            Onboarding / Offboarding
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -650,6 +719,130 @@ export default function UsersPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={lifecycleOpen}
+        onClose={() => setLifecycleOpen(false)}
+        title="Fluxo de Onboarding / Offboarding"
+        size="md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setLifecycleRunning(true);
+            setLifecycleResult(null);
+            try {
+              const res = await apiClient.post('/tickets/lifecycle-batch', {
+                type: lifecycleType,
+                employeeName: lifecycleName.trim(),
+                employeeEmail: lifecycleEmail.trim(),
+                departmentName: lifecycleDept.trim() || undefined,
+                items: ['EMAIL', 'ACCESS', 'HARDWARE'],
+              });
+              setLifecycleResult(res?.data || null);
+            } catch (err) {
+              setError(err?.message || 'Não foi possível gerar os chamados do fluxo.');
+            } finally {
+              setLifecycleRunning(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <Select
+            label="Tipo de fluxo"
+            value={lifecycleType}
+            onChange={(e) => setLifecycleType(e.target.value)}
+            options={[
+              { value: 'ONBOARDING', label: 'Onboarding (Novo colaborador)' },
+              { value: 'OFFBOARDING', label: 'Offboarding (Desligamento)' },
+            ]}
+          />
+          <Input
+            label="Nome do colaborador"
+            value={lifecycleName}
+            onChange={(e) => setLifecycleName(e.target.value)}
+            required
+          />
+          <Input
+            label="E-mail corporativo"
+            type="email"
+            value={lifecycleEmail}
+            onChange={(e) => setLifecycleEmail(e.target.value)}
+            required
+          />
+          <Input
+            label="Departamento (opcional)"
+            value={lifecycleDept}
+            onChange={(e) => setLifecycleDept(e.target.value)}
+          />
+          {lifecycleResult?.tickets ? (
+            <Alert variant="success">
+              <p className="font-semibold">
+                {lifecycleResult.tickets.length} chamados vinculados gerados:
+              </p>
+              <ul className="mt-1 space-y-1 text-xs">
+                {lifecycleResult.tickets.map((t) => (
+                  <li key={t.id}>
+                    <Link to={`/tickets/${t.id}`} className="font-mono underline">
+                      {t.protocol}
+                    </Link>{' '}
+                    — {t.title}
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setLifecycleOpen(false)}>
+              Fechar
+            </Button>
+            <Button type="submit" disabled={lifecycleRunning}>
+              {lifecycleRunning ? 'Gerando...' : 'Gerar chamados'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(anonTarget)}
+        onClose={() => setAnonTarget(null)}
+        title="Anonimizar Usuário (LGPD)"
+        size="sm"
+      >
+        <div className="space-y-4 text-sm text-[#5A626A]">
+          <p>
+            Esta ação substituirá permanentemente o nome e e-mail de{' '}
+            <strong className="text-[#14171A]">{anonTarget?.name}</strong> por um identificador
+            anônimo, revogará sessões e desvinculará ativos, preservando o histórico de chamados.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setAnonTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={anonymizing}
+              onClick={async () => {
+                if (!anonTarget) return;
+                setAnonymizing(true);
+                try {
+                  await apiClient.post(`/users/${anonTarget.id}/anonymize`, {});
+                  setAnonTarget(null);
+                  setFeedback('Dados pessoais do usuário anonimizados conforme LGPD.');
+                  await fetchUsers();
+                } catch (err) {
+                  setError(err?.message || 'Não foi possível anonimizar o usuário.');
+                } finally {
+                  setAnonymizing(false);
+                }
+              }}
+            >
+              {anonymizing ? 'Anonimizando...' : 'Confirmar Anonimização'}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

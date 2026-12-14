@@ -14,7 +14,7 @@ export const categoriesService = {
   list: baseService.list,
 
   async create(
-    { name, description, active, requiresApproval = false, formSchema = null },
+    { name, description, active, requiresApproval = false, formSchema = null, defaultTasks = null },
     actorId,
     meta = {}
   ) {
@@ -34,6 +34,7 @@ export const categoriesService = {
           active: active ?? true,
           requiresApproval: Boolean(requiresApproval),
           formSchema: formSchema ?? undefined,
+          defaultTasks: defaultTasks ?? undefined,
         },
       });
 
@@ -85,6 +86,7 @@ export const categoriesService = {
             ? { requiresApproval: data.requiresApproval }
             : {}),
           ...(data.formSchema !== undefined ? { formSchema: data.formSchema } : {}),
+          ...(data.defaultTasks !== undefined ? { defaultTasks: data.defaultTasks } : {}),
         },
       });
 

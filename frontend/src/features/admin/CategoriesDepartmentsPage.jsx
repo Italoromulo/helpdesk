@@ -98,6 +98,7 @@ export default function CategoriesDepartmentsPage() {
   const [qrIsInternal, setQrIsInternal] = useState(false);
   const [catRequiresApproval, setCatRequiresApproval] = useState(false);
   const [catFormFields, setCatFormFields] = useState([]);
+  const [catDefaultTasksText, setCatDefaultTasksText] = useState('');
   const [deptApproverId, setDeptApproverId] = useState('');
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -141,6 +142,7 @@ export default function CategoriesDepartmentsPage() {
     setQrIsInternal(false);
     setCatRequiresApproval(false);
     setCatFormFields([]);
+    setCatDefaultTasksText('');
     setDeptApproverId('');
     setFormError('');
     setModalOpen(true);
@@ -153,6 +155,7 @@ export default function CategoriesDepartmentsPage() {
     setQrCategoryId(item.categoryId || '');
     setQrIsInternal(Boolean(item.isInternal));
     setCatRequiresApproval(Boolean(item.requiresApproval));
+    setCatDefaultTasksText(Array.isArray(item.defaultTasks) ? item.defaultTasks.join('\n') : '');
     setDeptApproverId(item.approverId || item.approver?.id || '');
     setCatFormFields(
       Array.isArray(item.formSchema)
@@ -226,6 +229,10 @@ export default function CategoriesDepartmentsPage() {
               description: trimmedDescription || null,
               requiresApproval: catRequiresApproval,
               formSchema: sanitizedFields.length > 0 ? sanitizedFields : null,
+              defaultTasks: catDefaultTasksText
+                .split('\n')
+                .map((s) => s.trim())
+                .filter(Boolean),
             }
           : {
               name: trimmedName,
@@ -611,6 +618,19 @@ export default function CategoriesDepartmentsPage() {
                 />
                 Exigir aprovação administrativa antes do atendimento
               </label>
+
+              <div className="space-y-1.5 border-t border-[#E4E5E1] pt-3">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#57606A]">
+                  Checklist automático ao abrir chamado (1 tarefa por linha)
+                </label>
+                <textarea
+                  rows={3}
+                  value={catDefaultTasksText}
+                  onChange={(e) => setCatDefaultTasksText(e.target.value)}
+                  placeholder="Ex.:&#10;Formatar imagem corporativa&#10;Instalar antivírus e VPN&#10;Vincular ativo e termo digital"
+                  className="w-full rounded-md border border-[#D5D7D2] bg-white px-2.5 py-2 text-xs text-[#14171A] focus:border-[#0F5C4D] focus:outline-none"
+                />
+              </div>
 
               <div className="space-y-2 border-t border-[#E4E5E1] pt-3">
                 <div className="flex items-center justify-between">

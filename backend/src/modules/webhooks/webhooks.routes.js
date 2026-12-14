@@ -45,6 +45,7 @@ router.get('/', async (_req, res, next) => {
         id: true,
         name: true,
         url: true,
+        format: true,
         events: true,
         active: true,
         createdAt: true,
@@ -65,6 +66,7 @@ router.post(
         .string()
         .url('URL inválida')
         .refine(isSafeWebhookUrl, 'URL de webhook não permitida (endereços internos/locais bloqueados)'),
+      format: z.enum(['JSON', 'SLACK', 'DISCORD', 'TEAMS']).default('JSON'),
       events: z.array(z.string().trim().min(1)).min(1),
       secret: z.string().trim().max(128).nullable().optional(),
       active: z.boolean().default(true),
@@ -78,6 +80,7 @@ router.post(
           data: {
             name: req.body.name,
             url: req.body.url,
+            format: req.body.format,
             events: req.body.events,
             secret: req.body.secret || null,
             active: req.body.active,
@@ -86,6 +89,7 @@ router.post(
             id: true,
             name: true,
             url: true,
+            format: true,
             events: true,
             active: true,
             createdAt: true,
@@ -119,6 +123,7 @@ router.patch(
       active: z.boolean().optional(),
       events: z.array(z.string()).optional(),
       name: z.string().trim().min(2).max(100).optional(),
+      format: z.enum(['JSON', 'SLACK', 'DISCORD', 'TEAMS']).optional(),
     }),
   }),
   async (req, res, next) => {
@@ -130,6 +135,7 @@ router.patch(
           id: true,
           name: true,
           url: true,
+          format: true,
           events: true,
           active: true,
           createdAt: true,
@@ -138,6 +144,24 @@ router.patch(
       res.status(200).json({ data });
     } catch (err) {
       next(err);
+    }
+  }
+);
+
+router.post(
+  '/:id/test',
+  validate({ params: z.object({ id: z.string().uuid() }) }),
+  async (req, res, next) => {
+    try {
+      const result = await webhooksService.testEndpoint(req.params.id);
+      if (!result) {
+        return res.status(404).json({
+          error: { code: 'WEBHOOK_NOT_FOUND', message: 'Webhook não encontrado.' },
+        });
+      }
+      return res.status(200).json({ data: result });
+    } catch (err) {
+      return next(err);
     }
   }
 );
