@@ -1,74 +1,67 @@
-# Relatório Final da Auditoria Técnica, Funcional e de Segurança — SupportDesk
+# Relatório Final da Auditoria Técnica e Funcional (Ciclo 3) — SupportDesk
 
-**Data:** 2026-12-11 (Ciclo 2 — Pós-Evolução Completa)  
-**Branch:** `feat/supportdesk-mvp`  
-**Ambiente de Testes:** Banco isolado `supportdesk_test` (Vitest + Supertest), jsdom (Vitest + Testing Library), Playwright Headless Chrome (`http://localhost:5173` + `http://localhost:3002`), com `SMTP_HOST` vazio (sem envio de e-mails reais).
-
----
-
-## 1. Resumo Executivo da Auditoria
-
-| Métrica | Resultado Observado |
-|---|---|
-| **Suítes Backend executadas (Vitest)** | **24** arquivos — **111** testes aprovados, **0** reprovados |
-| **Suítes Frontend executadas (Vitest)** | **18** arquivos — **39** testes aprovados, **0** reprovados |
-| **Verificações E2E em navegador real (Playwright — Ciclo 2)** | **19** fluxos aprovados, **0** erros JS (`pageerror`), **0** erros HTTP `>= 500` |
-| **Análise Estática (`node --check` + `prisma validate`)** | **95** arquivos backend sem erros de sintaxe; schema Prisma válido (`12` migrations) |
-| **Build de Produção (`vite build`)** | Aprovado (`2073` módulos transformados, saída em `dist/`) |
-| **Erros reais encontrados e corrigidos (Ciclo 1 + Ciclo 2)** | **11** (`2` Críticos, `2` Altos, `7` Médios) |
-| **Pendências** | **1** (ausência de script ESLint configurado nos `package.json` — ver Seção 4) |
+**Data:** 2026-12-14  
+**Branch:** `main`  
+**Ambiente de Testes:** PostgreSQL 16 Docker (`supportdesk_test` para suíte backend; `supportdesk_dev` para E2E Playwright), `SMTP_HOST` vazio (log local sem envio real).
 
 ---
 
-## 2. Registro de Problemas Encontrados e Corrigidos
+## 1. Resumo da Auditoria
 
-### Ciclo 1 (Core & Segurança)
-- **BUG-01 (Alta):** Desativação ou rebaixamento do último Administrador ativo permitido em [users.service.js](file:///d:/helpdesk/backend/src/modules/users/users.service.js). Corrigido com bloqueio transacional (`400 LAST_ADMIN_PROTECTED`). Regressão em [security-rbac-audit.integration.test.js](file:///d:/helpdesk/backend/tests/security-rbac-audit.integration.test.js).
-- **BUG-02 (Média):** Ausência de rate limiting em `POST /api/auth/reset-password` em [auth.routes.js](file:///d:/helpdesk/backend/src/modules/auth/auth.routes.js). Corrigido com `authLimiter`.
-- **BUG-03 (Média):** Upload de arquivos vazios (0 bytes) aceito em [attachments.validation.js](file:///d:/helpdesk/backend/src/modules/attachments/attachments.validation.js). Corrigido com `400 EMPTY_FILE`. Regressão em [security-rbac-audit.integration.test.js](file:///d:/helpdesk/backend/tests/security-rbac-audit.integration.test.js).
-- **BUG-04 (Média):** Departamento inativo aceito no cadastro/edição de usuários em [auth.service.js](file:///d:/helpdesk/backend/src/modules/auth/auth.service.js) e [users.service.js](file:///d:/helpdesk/backend/src/modules/users/users.service.js). Corrigido com `400 INVALID_DEPARTMENT`. Regressão em [security-rbac-audit.integration.test.js](file:///d:/helpdesk/backend/tests/security-rbac-audit.integration.test.js).
-- **BUG-05 (Crítica):** Crash de inicialização do servidor por dependência circular ESM (`TDZ`) entre `tickets.service.js` e [automations.service.js](file:///d:/helpdesk/backend/src/modules/automations/automations.service.js). Corrigido com seleção local `TECH_SELECT`.
-- **BUG-06 (Crítica):** Revogação involuntária de sessão ao recarregar página sob `React.StrictMode` em [AuthContext.jsx](file:///d:/helpdesk/frontend/src/contexts/AuthContext.jsx). Corrigido com deduplicação `inFlightBootstrap`. Regressão em [AuthContext.test.jsx](file:///d:/helpdesk/frontend/src/contexts/AuthContext.test.jsx).
-- **BUG-07 (Média):** Sugestões de KB em `/tickets/new` falhavam para títulos compostos em [kb.service.js](file:///d:/helpdesk/backend/src/modules/kb/kb.service.js). Corrigido com tokenização por palavras (`>= 3` caracteres).
-
-### Ciclo 2 (Módulos Evoluídos: Merge, Webhooks, Licenças & Checklists)
-- **BUG-08 (Média) — Mesclagem para chamado destino `CLOSED` ou `CANCELLED`** ([tickets.service.js](file:///d:/helpdesk/backend/src/modules/tickets/tickets.service.js))  
-  - **Causa raiz:** `mergeTicket` validava apenas o status do chamado origem, permitindo mesclar um chamado aberto para dentro de um chamado destino já encerrado/cancelado.  
-  - **Correção:** Adicionado bloqueio `400 MERGE_TARGET_CLOSED` quando `target.status` for `CLOSED` ou `CANCELLED`.  
-  - **Regressão:** `BUG-08` em [audit-cycle2.integration.test.js](file:///d:/helpdesk/backend/tests/audit-cycle2.integration.test.js).
-- **BUG-09 (Alta) — Risco de SSRF em URLs de Webhooks** ([webhooks.routes.js](file:///d:/helpdesk/backend/src/modules/webhooks/webhooks.routes.js))  
-  - **Causa raiz:** `POST /api/webhooks` aceitava qualquer URL válida, incluindo `http://127.0.0.1` e IPs de metadados cloud (`http://169.254.169.254/...`).  
-  - **Correção:** Implementado `isSafeWebhookUrl` restringindo protocolo a `http:`/`https:` e bloqueando loopback, link-local (`169.254.*`), redes privadas RFC1918 e sufixos `.local`.  
-  - **Regressão:** `BUG-09` em [audit-cycle2.integration.test.js](file:///d:/helpdesk/backend/tests/audit-cycle2.integration.test.js).
-- **BUG-10 (Média) — Inconsistência de assentos em `PATCH /api/licenses/:id`** ([licenses.routes.js](file:///d:/helpdesk/backend/src/modules/assets/licenses.routes.js))  
-  - **Causa raiz:** `PATCH /:id` atualizava `usedSeats` sem validar contra `totalSeats`, permitindo `usedSeats > totalSeats`.  
-  - **Correção:** Adicionada validação retornando `400 INVALID_SEAT_COUNT` quando `nextUsed > nextTotal`.  
-  - **Regressão:** `BUG-10` em [audit-cycle2.integration.test.js](file:///d:/helpdesk/backend/tests/audit-cycle2.integration.test.js).
-- **BUG-11 (Média) — Mutação de checklist em chamados `CLOSED` ou `CANCELLED`** ([ticketTasks.routes.js](file:///d:/helpdesk/backend/src/modules/tickets/ticketTasks.routes.js))  
-  - **Causa raiz:** `POST/PATCH/DELETE /api/tickets/:id/tasks` permitia criar, concluir ou remover tarefas após o encerramento do chamado.  
-  - **Correção:** Bloqueada interação (`400 TICKET_INTERACTION_BLOCKED`) em chamados fechados ou cancelados.  
-  - **Regressão:** `BUG-11` em [audit-cycle2.integration.test.js](file:///d:/helpdesk/backend/tests/audit-cycle2.integration.test.js).
+| Métrica | Quantidade |
+| --- | --- |
+| **Testes de Backend executados (Vitest + Supertest)** | 117 (26 arquivos) |
+| **Testes de Backend aprovados** | 117 |
+| **Testes de Frontend unitários/componentes executados (Vitest + RTL)** | 39 (18 arquivos) |
+| **Testes de Frontend aprovados** | 39 |
+| **Testes E2E reais no navegador executados (Playwright)** | 5 |
+| **Testes E2E aprovados** | 5 |
+| **Total geral de testes executados e aprovados** | **161 / 161 (100%)** |
+| **Erros novos encontrados neste ciclo** | 2 |
+| **Erros novos corrigidos neste ciclo** | 2 |
+| **Problemas pendentes** | 0 críticos/funcionais (1 aviso não bloqueante de lint) |
 
 ---
 
-## 3. Resultados por Módulo
+## 2. Registro de Problemas Encontrados e Corrigidos (Ciclo 3)
 
-| Módulo | Status | Evidência |
-|---|---|---|
-| **Autenticação & 2FA TOTP** | Aprovado | Cadastro, login, 2FA TOTP (`setup`/`verify`/`login/2fa`/`disable`), logout, rotação atômica + reuso, reset de senha (`auth.integration.test.js`, `realtime-merge-2fa-search.integration.test.js`). |
-| **Segurança & SSRF** | Aprovado | Rate limit (`429`), SSRF em webhooks bloqueado, arquivos 0 bytes bloqueados, CSV injection mitigado, sem `passwordHash` exposto (`security-rbac-audit.integration.test.js`, `audit-cycle2.integration.test.js`). |
-| **RBAC** | Aprovado | Matriz validada para `EMPLOYEE`, `TECHNICIAN` e `ADMIN` em todos os módulos, incluindo proteção do último `ADMIN` ativo. |
-| **Chamados, Catálogo, Aprovação, Mesclagem & Checklists** | Aprovado | Ciclo completo, campos dinâmicos, gate `PENDING`, mesclagem com destino ativo, checklist bloqueado após encerramento, concorrência de `claim` e protocolo (`tickets.integration.test.js`, `approval-catalog.integration.test.js`, `audit-cycle2.integration.test.js`). |
-| **Comentários & Anexos (Lightbox)** | Aprovado | Notas internas isoladas, magic bytes + tamanho + 0 bytes + path traversal validados (`comments-attachments.integration.test.js`). |
-| **Pesquisa, Kanban, `Ctrl+K` & SSE** | Aprovado | Filtros, paginação, `Ctrl+K`, Kanban/Tabela e badge **Ao vivo** validados no Playwright E2E e [CommandPalette.test.jsx](file:///d:/helpdesk/frontend/src/components/layout/CommandPalette.test.jsx). |
-| **ITIL (Status Page & Problemas), Inventário & Licenças** | Aprovado | Status Page, Problemas ITIL, ativos, garantia e licenças validados em [itil-integrations-licenses.integration.test.js](file:///d:/helpdesk/backend/tests/itil-integrations-licenses.integration.test.js) e E2E. |
-| **Dashboard, Relatórios & Auditoria** | Aprovado | Indicadores reais, exportação CSV/XLSX e trilha `AuditLog` (`dashboard-audit.integration.test.js`, `reports.integration.test.js`). |
-| **Performance** | Aprovado | 20 requisições concorrentes (`15x GET /api/tickets` + `5x GET /api/dashboard/summary`) concluídas com `200 OK` em `< 3s`. |
+### BUG-C3-01 — `PATCH /api/changes/:id` sem validação de janela, 404 explícito e auditoria
+- **Gravidade:** Média
+- **Descrição:** Ao criar uma mudança ITIL (`POST /api/changes`), o backend validava `scheduledEnd > scheduledStart`, mas ao editar (`PATCH /api/changes/:id`) aceitava `scheduledEnd` anterior a `scheduledStart`, não tratava ID inexistente com `AppError` `404` e não registrava `CHANGE_UPDATED` no `AuditLog`.
+- **Como reproduzir:** Enviar `PATCH /api/changes/{id}` com `scheduledEnd` anterior ao `scheduledStart` existente, ou `PATCH /api/changes/00000000-0000-0000-0000-000000000000`.
+- **Causa raiz:** Handler de `PATCH /:id` atualizava diretamente o registro sem consultar o estado atual nem validar a janela combinada.
+- **Arquivo afetado:** `backend/src/modules/changes/changes.routes.js`
+- **Correção realizada:** Consulta prévia com retorno `404 CHANGE_NOT_FOUND`, validação `end <= start` retornando `400 INVALID_CHANGE_WINDOW` e registro transacional de `CHANGE_UPDATED` via `auditService.log`.
+- **Teste de regressão:** Adicionado em `backend/tests/changes-custody-availability-approver.integration.test.js`.
+
+### BUG-C3-02 — `POST /api/users/import` divergia da política mínima de senha
+- **Gravidade:** Média
+- **Descrição:** A importação em massa de usuários via CSV aceitava senhas com 6 caracteres, enquanto o cadastro padrão (`createUserSchema` em `POST /api/users`) exige no mínimo 8 caracteres.
+- **Como reproduzir:** Enviar `POST /api/users/import` com linha CSV contendo senha de 6 caracteres (`123456`).
+- **Causa raiz:** Validação manual `password.length < 6` em `usersService.importCsv`.
+- **Arquivo afetado:** `backend/src/modules/users/users.service.js`
+- **Correção realizada:** Alinhada a validação para exigir `password.length >= 8`, rejeitando e reportando a linha na lista `errors`.
+- **Teste de regressão:** Adicionado em `backend/tests/pdf-csv-wallboard.integration.test.js`.
 
 ---
 
-## 4. Pendências
+## 3. Resultados por Módulo (Verificados por Testes Reais)
 
-1. **ESLint / Lint automatizado:** Não existe script `lint` configurado nos `package.json` de `backend/` ou `frontend/`.  
-   - **Risco:** Baixo (mitigado por `node --check`, `prisma validate` e `vite build`).  
-   - **Resolução recomendada:** Adicionar `eslint` + `eslint-plugin-react-hooks` e configurar `npm run lint` no CI (`.github/workflows/ci.yml`).
+| Módulo | Cobertura Executada | Resultado |
+| --- | --- | --- |
+| **Autenticação & Segurança** | `auth.integration.test.js` (7), `security-rbac-audit.integration.test.js` (6), `realtime-merge-2fa-search.integration.test.js` (3) | Aprovado — Hash bcrypt, JWT em memória, rotação atômica de refresh token com detecção de reuso, cookie `HttpOnly`, 2FA TOTP e rate limiting validados. |
+| **RBAC (EMPLOYEE / TECHNICIAN / ADMIN)** | `security-rbac-audit.integration.test.js`, `tickets.integration.test.js`, `approval-catalog.integration.test.js`, `changes-custody-availability-approver.integration.test.js`, `pdf-csv-wallboard.integration.test.js` | Aprovado — Todas as rotas bloqueiam acesso cruzado no backend (`403`), inclusive aprovação por departamento, notas internas, CSV import, Wallboard e PDF de custódia. |
+| **Chamados, Ciclo de Vida & SLA** | `tickets.integration.test.js` (10), `ticketStateMachine.test.js` (11), `sla.integration.test.js` (3), `slaCalculator.test.js` (6) | Aprovado — Protocolo único sob concorrência, máquina de estados, pausa de SLA em `WAITING_USER` e retorno automático após resposta do colaborador. |
+| **Comentários, Anexos & Notas Internas** | `comments-attachments.integration.test.js` (7) | Aprovado — Magic bytes, bloqueio de `.exe`/spoofing/`>5MB`, path traversal protegido e notas internas ocultas de `EMPLOYEE` (validado também em E2E). |
+| **Pesquisa, Filtros & Paginação** | `tickets.integration.test.js`, `TicketListPage.test.jsx` (3), `CommandPalette.test.jsx` (1) | Aprovado — Busca por protocolo/título, filtros combinados e escopo por perfil na busca global. |
+| **Dashboard, Wallboard & Relatórios** | `dashboard-audit.integration.test.js` (6), `reports.integration.test.js` (3), `pdf-csv-wallboard.integration.test.js` (3), `DashboardPage.test.jsx` (3) | Aprovado — Métricas reais do PostgreSQL, CSV/XLSX e `/api/dashboard/wallboard`. |
+| **Gestão Administrativa, Ativos, KB & ITIL** | `admin-entities.integration.test.js` (7), `assets.integration.test.js` (2), `kb.integration.test.js` (2), `itil-integrations-licenses.integration.test.js` (3), `automations.integration.test.js` (2) | Aprovado — Desativação de técnico devolve chamados à fila, PDF/QR/aceite de custódia, CSV import, webhooks com retry, problemas e mudanças ITIL. |
+| **Auditoria & Notificações** | `dashboard-audit.integration.test.js`, `notifications.integration.test.js` (2), `AuditLogsPage` / `NotificationBell.test.jsx` | Aprovado — Logs de ações sensíveis e deduplicação/isolamento de notas internas nas notificações. |
+| **Frontend, Build, Lint & E2E** | `eslint` (backend + frontend), `vite build`, 39 testes Vitest + 5 testes Playwright E2E | Aprovado — Fluxo completo entre perfis no navegador, modo noturno e escala de fonte persistentes. |
+| **Performance & Concorrência** | `security-rbac-audit.integration.test.js` | Aprovado — 20 requisições concorrentes de leitura/dashboard abaixo de 3s, claim concorrente garantindo apenas 1 técnico e protocolos únicos sem colisão. |
+
+---
+
+## 4. Pendências e Observações
+
+- **Aviso não bloqueante de Lint:** `frontend/src/features/admin/CategoriesDepartmentsPage.jsx:412` possui 1 aviso `react-hooks/exhaustive-deps` sobre `openEditModal` em `useMemo` (pré-existente; mantido sem refatoração ampla por não causar erro funcional).

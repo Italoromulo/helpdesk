@@ -428,8 +428,8 @@ export const usersService = {
         if (!email.includes('@')) {
           throw new Error('E-mail inválido.');
         }
-        if (password.length < 6) {
-          throw new Error('Senha deve ter pelo menos 6 caracteres.');
+        if (password.length < 8) {
+          throw new Error('Senha deve ter pelo menos 8 caracteres.');
         }
 
         const existing = await prisma.user.findUnique({ where: { email } });

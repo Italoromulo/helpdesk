@@ -152,6 +152,7 @@ describe('PDF Custody Term, CSV Bulk Imports & Wallboard API', () => {
       'name,email,password,role',
       `CSV User,${importedEmail},Senha@123,EMPLOYEE`,
       `Dup User,${empUser.email},Senha@123,EMPLOYEE`,
+      `Short Pass,short-${suffix}@test.local,123456,EMPLOYEE`,
     ].join('\n');
 
     const userRes = await request(app)
@@ -160,7 +161,7 @@ describe('PDF Custody Term, CSV Bulk Imports & Wallboard API', () => {
       .send({ csv: userCsv });
     expect(userRes.status).toBe(200);
     expect(userRes.body.data.createdCount).toBe(1);
-    expect(userRes.body.data.skippedCount).toBe(1);
+    expect(userRes.body.data.skippedCount).toBe(2);
 
     const importedUser = await prisma.user.findUnique({ where: { email: importedEmail } });
     expect(importedUser).toBeTruthy();

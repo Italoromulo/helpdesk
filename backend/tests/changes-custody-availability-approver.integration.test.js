@@ -183,6 +183,21 @@ describe('Changes ITIL, Asset Custody, Tech Availability, Dept Approver & Webhoo
     expect(chgRes.body.data.code).toMatch(/^CHG-/);
     createdChangeIds.push(chgRes.body.data.id);
 
+    const invalidPatch = await request(app)
+      .patch(`/api/changes/${chgRes.body.data.id}`)
+      .set('Authorization', `Bearer ${techToken}`)
+      .send({
+        scheduledEnd: new Date(Date.now() - 3600_000).toISOString(),
+      });
+    expect(invalidPatch.status).toBe(400);
+    expect(invalidPatch.body.error.code).toBe('INVALID_CHANGE_WINDOW');
+
+    const missingPatch = await request(app)
+      .patch('/api/changes/00000000-0000-0000-0000-000000000000')
+      .set('Authorization', `Bearer ${techToken}`)
+      .send({ status: 'COMPLETED' });
+    expect(missingPatch.status).toBe(404);
+
     // Technician availability
     const availRes = await request(app)
       .patch('/api/users/me/availability')

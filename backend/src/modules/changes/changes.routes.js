@@ -119,16 +119,53 @@ router.patch(
   }),
   async (req, res, next) => {
     try {
-      const data = await prisma.changeRequest.update({
+      const existing = await prisma.changeRequest.findUnique({
         where: { id: req.params.id },
-        data: {
-          ...req.body,
-          ...(req.body.scheduledStart ? { scheduledStart: new Date(req.body.scheduledStart) } : {}),
-          ...(req.body.scheduledEnd ? { scheduledEnd: new Date(req.body.scheduledEnd) } : {}),
-        },
-        include: {
-          owner: { select: { id: true, name: true, email: true } },
-        },
+      });
+      if (!existing) {
+        throw new AppError('Solicitação de mudança não encontrada.', 404, 'CHANGE_NOT_FOUND');
+      }
+
+      const start = req.body.scheduledStart
+        ? new Date(req.body.scheduledStart)
+        : existing.scheduledStart;
+      const end = req.body.scheduledEnd
+        ? new Date(req.body.scheduledEnd)
+        : existing.scheduledEnd;
+
+      if (end <= start) {
+        throw new AppError(
+          'A data de término deve ser posterior à data de início.',
+          400,
+          'INVALID_CHANGE_WINDOW'
+        );
+      }
+
+      const meta = getRequestMeta(req);
+      const data = await prisma.$transaction(async (tx) => {
+        const updated = await tx.changeRequest.update({
+          where: { id: req.params.id },
+          data: {
+            ...req.body,
+            ...(req.body.scheduledStart ? { scheduledStart: start } : {}),
+            ...(req.body.scheduledEnd ? { scheduledEnd: end } : {}),
+          },
+          include: {
+            owner: { select: { id: true, name: true, email: true } },
+          },
+        });
+        await auditService.log(
+          {
+            actorId: req.user.id,
+            action: 'CHANGE_UPDATED',
+            entityType: 'ChangeRequest',
+            entityId: updated.id,
+            metadata: { code: updated.code, status: updated.status },
+            ...meta,
+          },
+          tx
+        );
+        return updated;
       });
       res.status(200).json({ data });
     } catch (err) {
